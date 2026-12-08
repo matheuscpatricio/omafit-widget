@@ -27,7 +27,9 @@ function buildImmediateBodyMeasurements(userMeasurements: any, detectedMeasureme
       bodyHeight: detectedMeasurements.bodyHeight || userMeasurements?.height || 0,
       armLength: detectedMeasurements.armLength || Math.round((userMeasurements?.height || 170) * 0.38),
       legLength: detectedMeasurements.legLength || Math.round((userMeasurements?.height || 170) * 0.47),
-      confidence: detectedMeasurements.confidence || 0.8,
+      confidence: Number.isFinite(Number(detectedMeasurements.confidence))
+        ? Number(detectedMeasurements.confidence)
+        : null,
       userInput: userMeasurements || null,
       source: 'frontend_mediapipe',
     };
@@ -687,7 +689,14 @@ Deno.serve(async (req: Request) => {
                 weight: user_measurements.weight,
                 body_type_index: user_measurements.body_type_index,
                 fit_preference_index: user_measurements.fit_preference_index,
-                recommended_size: resolvedRecommendedSize
+                recommended_size: resolvedRecommendedSize,
+                measurement_method: user_measurements.measurement_method ?? null,
+                photo_used: user_measurements.photo_used ?? null,
+                recommendation_mode: user_measurements.recommendation_mode ?? null,
+                recommendation_probability: user_measurements.recommendation_probability ?? null,
+                uncertainty_cm: user_measurements.uncertainty_cm ?? null,
+                age_years: user_measurements.age_years ?? null,
+                fit_breakdown: user_measurements.fit_breakdown ?? null
               }
             ]);
 
