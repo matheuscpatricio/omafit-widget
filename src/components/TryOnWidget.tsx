@@ -683,15 +683,29 @@ export function TryOnWidget({
             };
           }
 
+          const poseMask = (poseResult as { segmentationMask?: { width: number; height: number; data: ArrayLike<number> } | null }).segmentationMask;
           const measurements = calculateBodyMeasurements(
             landmarks,
-            imgElement.width,
-            imgElement.height,
+            imgElement.naturalWidth || imgElement.width,
+            imgElement.naturalHeight || imgElement.height,
             sizeData?.height,
             sizeData?.weight,
             sizeData?.gender,
-            sizeData?.bodyTypeIndex
+            sizeData?.bodyTypeIndex,
+            {
+              ageYears: (sizeData as { ageYears?: number } | null)?.ageYears,
+              mask: poseMask ?? null,
+            }
           );
+
+          if (measurements.retake_message && !measurements.photo_used && !relaxPoseValidation) {
+            return {
+              sourceId: preparedImage.sourceId,
+              detectedLandmarks: landmarks,
+              detectedMeasurements: measurements,
+              validationMessage: measurements.retake_message,
+            };
+          }
 
           return {
             sourceId: preparedImage.sourceId,
