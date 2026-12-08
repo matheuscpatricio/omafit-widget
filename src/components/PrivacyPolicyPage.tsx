@@ -17,7 +17,7 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
   pt: {
     back: 'Voltar',
     title: 'Política de Privacidade',
-    updatedAt: 'Última atualização: 26 de novembro de 2025',
+    updatedAt: 'Última atualização: 8 de dezembro de 2026',
     introTitle: 'Introdução',
     introText: 'A Omafit ("nós", "nosso" ou "nos") está comprometida em proteger sua privacidade. Esta Política de Privacidade explica como coletamos, usamos, divulgamos e protegemos suas informações quando você usa nossa plataforma de try-on virtual com inteligência artificial.',
     collectTitle: 'Informações que Coletamos',
@@ -30,6 +30,7 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     usageItem2: 'Produtos cadastrados',
     usageItem3: 'Análises e métricas de uso',
     usageItem4: 'Logs de acesso e atividades',
+    usageItem5: 'Altura, peso, idade informada, medidas estimadas e tamanho recomendado, para calcular o tamanho e melhorar a recomendação',
     technicalInfo: 'Informações Técnicas',
     technicalItem1: 'Endereço IP',
     technicalItem2: 'Tipo de navegador e dispositivo',
@@ -42,10 +43,11 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     useItem5: 'Analisar uso e tendências para melhorar a plataforma',
     useItem6: 'Detectar e prevenir fraudes e abusos',
     useItem7: 'Cumprir obrigações legais',
+    useItem8: 'Estimar medidas corporais e recomendar tamanho a partir da altura, do peso e, quando houver, da foto',
     imageTitle: 'Processamento de Imagens',
     imageText: 'As imagens enviadas para try-on virtual são processadas por nossa IA e parceiros tecnológicos. Nós:',
     imageItem1: 'Não vendemos ou compartilhamos imagens pessoais com terceiros para marketing',
-    imageItem2: 'Armazenamos imagens apenas pelo tempo necessário para fornecer o serviço',
+    imageItem2: 'Apagamos a foto de quem prova e o resultado do provador ligado a essa foto em até 48 horas',
     imageItem3: 'Implementamos medidas de segurança para proteger suas imagens',
     imageItem4: 'Você pode solicitar a exclusão de suas imagens a qualquer momento',
     sharingTitle: 'Compartilhamento de Dados',
@@ -76,7 +78,7 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     rightsItem7: 'Solicitar informações sobre compartilhamento de dados',
     rightsContact: 'Para exercer seus direitos, entre em contato conosco em:',
     retentionTitle: 'Retenção de Dados',
-    retentionText: 'Mantemos suas informações pelo tempo necessário para fornecer nossos serviços e cumprir obrigações legais. Imagens de try-on são retidas por no máximo 90 dias, a menos que você solicite exclusão antecipada.',
+    retentionText: 'Mantemos as informações de conta pelo tempo necessário para fornecer o serviço e cumprir obrigações legais. Fotos de quem prova a roupa, e o resultado do provador gerado a partir delas, são apagados em até 48 horas. Altura, peso e medidas estimadas podem permanecer nas estatísticas da loja sem a foto.',
     cookiesTitle: 'Cookies',
     cookiesText: 'Utilizamos cookies e tecnologias similares para melhorar sua experiência, analisar o uso da plataforma e personalizar conteúdo. Você pode gerenciar preferências de cookies nas configurações do seu navegador.',
     minorsTitle: 'Privacidade de Menores',
@@ -90,7 +92,7 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
   en: {
     back: 'Back',
     title: 'Privacy Policy',
-    updatedAt: 'Last updated: November 26, 2025',
+    updatedAt: 'Last updated: December 8, 2026',
     introTitle: 'Introduction',
     introText: 'Omafit ("we", "our" or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose and protect your information when you use our AI-powered virtual try-on platform.',
     collectTitle: 'Information We Collect',
@@ -103,6 +105,7 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     usageItem2: 'Registered products',
     usageItem3: 'Usage analytics and metrics',
     usageItem4: 'Access and activity logs',
+    usageItem5: 'Height, weight, stated age, estimated measurements and recommended size, used to calculate size and improve the recommendation',
     technicalInfo: 'Technical Information',
     technicalItem1: 'IP address',
     technicalItem2: 'Browser and device type',
@@ -115,10 +118,11 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     useItem5: 'Analyze usage and trends to improve the platform',
     useItem6: 'Detect and prevent fraud and abuse',
     useItem7: 'Comply with legal obligations',
+    useItem8: 'Estimate body measurements and recommend a size from height, weight and, when provided, a photo',
     imageTitle: 'Image Processing',
     imageText: 'Images uploaded for virtual try-on are processed by our AI and technology partners. We:',
     imageItem1: 'Do not sell or share personal images with third parties for marketing',
-    imageItem2: 'Store images only for the time required to provide the service',
+    imageItem2: 'We delete the shopper photo and the try-on result made from it within 48 hours',
     imageItem3: 'Implement security measures to protect your images',
     imageItem4: 'You can request image deletion at any time',
     sharingTitle: 'Data Sharing',
@@ -149,7 +153,7 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     rightsItem7: 'Request information about data sharing',
     rightsContact: 'To exercise your rights, contact us at:',
     retentionTitle: 'Data Retention',
-    retentionText: 'We keep your information for as long as necessary to provide our services and comply with legal obligations. Try-on images are retained for up to 90 days unless you request earlier deletion.',
+    retentionText: 'We keep account information for as long as needed to provide the service and meet legal obligations. Shopper photos, and try-on results made from those photos, are deleted within 48 hours. Height, weight and estimated measurements may remain in store statistics without the photo.',
     cookiesTitle: 'Cookies',
     cookiesText: 'We use cookies and similar technologies to improve your experience, analyze platform usage and personalize content. You can manage cookie preferences in your browser settings.',
     minorsTitle: 'Children Privacy',
@@ -163,7 +167,7 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
   es: {
     back: 'Volver',
     title: 'Política de Privacidad',
-    updatedAt: 'Última actualización: 26 de noviembre de 2025',
+    updatedAt: 'Última actualización: 8 de diciembre de 2026',
     introTitle: 'Introducción',
     introText: 'Omafit ("nosotros", "nuestro" o "nos") está comprometida con la protección de tu privacidad. Esta Política de Privacidad explica cómo recopilamos, usamos, divulgamos y protegemos tu información cuando usas nuestra plataforma de probador virtual con IA.',
     collectTitle: 'Información que Recopilamos',
@@ -176,6 +180,7 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     usageItem2: 'Productos registrados',
     usageItem3: 'Análisis y métricas de uso',
     usageItem4: 'Registros de acceso y actividad',
+    usageItem5: 'Altura, peso, edad informada, medidas estimadas y talla recomendada, para calcular la talla y mejorar la recomendación',
     technicalInfo: 'Información Técnica',
     technicalItem1: 'Dirección IP',
     technicalItem2: 'Tipo de navegador y dispositivo',
@@ -188,10 +193,11 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     useItem5: 'Analizar uso y tendencias para mejorar la plataforma',
     useItem6: 'Detectar y prevenir fraudes y abusos',
     useItem7: 'Cumplir obligaciones legales',
+    useItem8: 'Estimar medidas corporales y recomendar talla a partir de la altura, el peso y, cuando haya, la foto',
     imageTitle: 'Procesamiento de Imágenes',
     imageText: 'Las imágenes enviadas para el probador virtual son procesadas por nuestra IA y socios tecnológicos. Nosotros:',
     imageItem1: 'No vendemos ni compartimos imágenes personales con terceros para marketing',
-    imageItem2: 'Almacenamos imágenes solo el tiempo necesario para prestar el servicio',
+    imageItem2: 'Borramos la foto de quien prueba y el resultado del probador hecho con esa foto en un máximo de 48 horas',
     imageItem3: 'Implementamos medidas de seguridad para proteger tus imágenes',
     imageItem4: 'Puedes solicitar la eliminación de tus imágenes en cualquier momento',
     sharingTitle: 'Compartición de Datos',
@@ -222,7 +228,7 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     rightsItem7: 'Solicitar información sobre compartición de datos',
     rightsContact: 'Para ejercer tus derechos, contáctanos en:',
     retentionTitle: 'Retención de Datos',
-    retentionText: 'Conservamos tu información durante el tiempo necesario para prestar nuestros servicios y cumplir obligaciones legales. Las imágenes de try-on se conservan por un máximo de 90 días, salvo solicitud de eliminación anticipada.',
+    retentionText: 'Conservamos los datos de cuenta el tiempo necesario para prestar el servicio y cumplir obligaciones legales. Las fotos de quien prueba, y el resultado del probador generado a partir de ellas, se borran en un máximo de 48 horas. Altura, peso y medidas estimadas pueden quedar en las estadísticas de la tienda sin la foto.',
     cookiesTitle: 'Cookies',
     cookiesText: 'Usamos cookies y tecnologías similares para mejorar tu experiencia, analizar el uso de la plataforma y personalizar contenido. Puedes gestionar las preferencias de cookies en la configuración de tu navegador.',
     minorsTitle: 'Privacidad de Menores',
@@ -299,6 +305,7 @@ export function PrivacyPolicyPage() {
                   <li>{t.usageItem2}</li>
                   <li>{t.usageItem3}</li>
                   <li>{t.usageItem4}</li>
+                  <li>{t.usageItem5}</li>
                 </ul>
               </div>
 
@@ -327,6 +334,7 @@ export function PrivacyPolicyPage() {
               <li>{t.useItem5}</li>
               <li>{t.useItem6}</li>
               <li>{t.useItem7}</li>
+              <li>{t.useItem8}</li>
             </ul>
           </section>
 
