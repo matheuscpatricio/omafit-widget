@@ -115,7 +115,7 @@ async function uploadTryOnImage(
 
   const { data: signedRead, error: signError } = await supabaseClient.storage
     .from('tryon-images')
-    .createSignedUrl(fileName, 7200);
+    .createSignedUrl(fileName, 1800);
 
   if (signError || !signedRead?.signedUrl) {
     throw new Error(signError?.message || 'Failed to create signed read URL for uploaded image');
@@ -201,9 +201,7 @@ Deno.serve(async (req: Request) => {
       throw new Error('public_id is required. Please generate a valid widget code from your Omafit dashboard.');
     }
 
-    const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-                     req.headers.get('x-real-ip') ||
-                     'unknown';
+    const shopperToken = `shopper-${crypto.randomUUID()}`;
 
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -494,7 +492,7 @@ Deno.serve(async (req: Request) => {
     // Preparar dados da sessão com shop_name se disponível
     const sessionData: any = {
       product_id,
-      customer_email: clientIp,
+      customer_email: shopperToken,
       model_image,
       user_id: effectiveUserId,
       fashn_status: 'processing',
