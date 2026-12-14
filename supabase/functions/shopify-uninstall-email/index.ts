@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { sendShopifyUninstallEmail } from "../_shared/shopify-uninstall-email.ts";
+import { sharedSecretsMatch } from "../_shared/shared-secret.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -32,12 +33,10 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
 
-  const welcomeSecret = Deno.env.get("SHOPIFY_WELCOME_EMAIL_SECRET")?.trim();
-  if (welcomeSecret) {
-    const headerSecret = req.headers.get("X-Shopify-Welcome-Email-Secret")?.trim();
-    if (headerSecret !== welcomeSecret) {
-      return jsonResponse({ error: "Invalid X-Shopify-Welcome-Email-Secret" }, 401);
-    }
+  const welcomeSecret = Deno.env.get("SHOPIFY_WELCOME_EMAIL_SECRET");
+  const headerSecret = req.headers.get("X-Shopify-Welcome-Email-Secret");
+  if (!sharedSecretsMatch(welcomeSecret, headerSecret)) {
+    return jsonResponse({ error: "Invalid X-Shopify-Welcome-Email-Secret" }, 401);
   }
 
   let body: UninstallEmailBody;
