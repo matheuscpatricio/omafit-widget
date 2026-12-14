@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,6 +17,7 @@ interface FootwearChatRequest {
   interaction_count?: number;
   shop_name?: string;
   shop_domain?: string;
+  public_id?: string;
   language?: 'pt' | 'es' | 'en' | string;
   product_name?: string;
   product_description?: string;
@@ -424,6 +426,28 @@ Deno.serve(async (req: Request) => {
   try {
     const data: FootwearChatRequest = await req.json();
     requestData = data;
+
+    const publicId = String(data.public_id || "").trim();
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!publicId || !supabaseUrl || !serviceKey) {
+      return new Response(JSON.stringify({ error: "Invalid widget" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const supabase = createClient(supabaseUrl, serviceKey);
+    const { data: widget, error: widgetError } = await supabase
+      .from("widget_keys")
+      .select("status")
+      .eq("public_id", publicId)
+      .maybeSingle();
+    if (widgetError || !widget || widget.status !== "active") {
+      return new Response(JSON.stringify({ error: "Invalid widget" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const language =
       data.language === 'es' || data.language === 'en' || data.language === 'pt'
