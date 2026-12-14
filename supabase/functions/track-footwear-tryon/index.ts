@@ -40,15 +40,6 @@ const normalizeShopDomain = (value: string | null | undefined): string => {
     .replace(/\/.*$/, '');
 };
 
-const buildDomainCandidates = (domain: string): string[] => {
-  const normalized = normalizeShopDomain(domain);
-  if (!normalized) return [];
-  const withoutWww = normalized.replace(/^www\./, '');
-  const slug = withoutWww.replace(/\.myshopify\.com$/, '').split('.')[0] || '';
-  const withMyshopify = slug ? `${slug}.myshopify.com` : '';
-  return [...new Set([normalized, withoutWww, slug, withMyshopify].filter(Boolean))];
-};
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, {
@@ -238,138 +229,18 @@ Deno.serve(async (req: Request) => {
       subscription = regularSubscription;
     }
 
-    if (isShopifyWidget && !effectiveUserId && widgetKeyShopDomain) {
-      const shopSlugFromWidget = widgetKeyShopDomain
-        .replace(/^www\./, '')
-        .replace(/\.myshopify\.com$/, '')
-        .split('.')[0]
-        ?.trim();
-
-      if (shopSlugFromWidget) {
-        const { data: shopifyShopBySlug } = await supabaseClient
-          .from('shopify_shops')
-          .select('user_id, shop_domain, billing_status')
-          .ilike('shop_domain', `%${shopSlugFromWidget}%`)
-          .order('updated_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        userResolutionDebug.shopifyShopSlug = shopSlugFromWidget;
-        userResolutionDebug.shopifyShopBySlugFound = Boolean(shopifyShopBySlug?.shop_domain);
-        userResolutionDebug.shopifyShopBySlugDomain = shopifyShopBySlug?.shop_domain || null;
-        userResolutionDebug.shopifyShopBySlugUserIdPresent = Boolean(shopifyShopBySlug?.user_id);
-        userResolutionDebug.shopifyShopBySlugBillingStatus = shopifyShopBySlug?.billing_status || null;
-
-        if (shopifyShopBySlug?.user_id) {
-          effectiveUserId = shopifyShopBySlug.user_id;
-        }
-      }
-    }
-
-    // shopify_shops.user_id pode ser NULL; products.user_id é NOT NULL — tenta dono via shopify_stores/widget_configurations.
-    if (!effectiveUserId) {
-      const domainHint =
-        resolvedShopDomain ||
-        widgetKeyShopDomain ||
-        normalizeShopDomain(shop_domain) ||
-        '';
-      if (domainHint) {
-        const needle = domainHint.replace(/^www\./, '');
-        const { data: storeRow } = await supabaseClient
-          .from('shopify_stores')
-          .select('user_id')
-          .ilike('store_url', `%${needle}%`)
-          .limit(1)
-          .maybeSingle();
-        userResolutionDebug.shopifyStoresNeedle = needle;
-        userResolutionDebug.fromStoreUrlLikeDomain = Boolean(storeRow?.user_id);
-        if (storeRow?.user_id) {
-          effectiveUserId = storeRow.user_id;
-        }
-      }
-
-      if (!effectiveUserId && domainHint) {
-        const shopSlug = domainHint
-          .replace(/^www\./, '')
-          .replace(/\.myshopify\.com$/, '')
-          .split('.')[0]
-          ?.trim();
-        if (shopSlug) {
-          const { data: storeBySlug } = await supabaseClient
-            .from('shopify_stores')
-            .select('user_id')
-            .ilike('store_url', `%${shopSlug}%`)
-            .limit(1)
-            .maybeSingle();
-          userResolutionDebug.shopSlug = shopSlug;
-          userResolutionDebug.fromStoreUrlLikeSlug = Boolean(storeBySlug?.user_id);
-          if (storeBySlug?.user_id) {
-            effectiveUserId = storeBySlug.user_id;
-          }
-        }
-      }
-
-      if (!effectiveUserId && shop_name) {
-        const normalizedShopName = String(shop_name).trim();
-        if (normalizedShopName) {
-          const { data: storeByName } = await supabaseClient
-            .from('shopify_stores')
-            .select('user_id')
-            .ilike('store_name', `%${normalizedShopName}%`)
-            .limit(1)
-            .maybeSingle();
-          userResolutionDebug.shopName = normalizedShopName;
-          userResolutionDebug.fromStoreName = Boolean(storeByName?.user_id);
-          if (storeByName?.user_id) {
-            effectiveUserId = storeByName.user_id;
-          }
-        }
-      }
-
-      if (!effectiveUserId && domainHint) {
-        const { data: cfgRow } = await supabaseClient
-          .from('widget_configurations')
-          .select('user_id')
-          .eq('shop_domain', domainHint)
-          .order('updated_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        userResolutionDebug.fromWidgetConfigurations = Boolean(cfgRow?.user_id);
-        if (cfgRow?.user_id) {
-          effectiveUserId = cfgRow.user_id;
-        }
-      }
-
-      if (!effectiveUserId && domainHint) {
-        const domainCandidates = buildDomainCandidates(domainHint);
-        userResolutionDebug.domainCandidates = domainCandidates;
-
-        for (const candidate of domainCandidates) {
-          const { data: cfgLikeRow } = await supabaseClient
-            .from('widget_configurations')
-            .select('user_id, shop_domain')
-            .ilike('shop_domain', `%${candidate}%`)
-            .order('updated_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-          if (cfgLikeRow?.user_id) {
-            effectiveUserId = cfgLikeRow.user_id;
-            userResolutionDebug.fromWidgetConfigurationsLike = true;
-            userResolutionDebug.widgetConfigurationsLikeCandidate = candidate;
-            userResolutionDebug.widgetConfigurationsLikeDomain = cfgLikeRow.shop_domain || null;
-            break;
-          }
-        }
-      }
-
-    }
-    if (isShopifyWidget && !shopifyShopRow?.user_id && effectiveUserId && widgetKeyShopDomain) {
-      await supabaseClient
-        .from('shopify_shops')
-        .update({ user_id: effectiveUserId })
+    if (!effectiveUserId && widgetKeyShopDomain) {
+      const { data: cfgRow } = await supabaseClient
+        .from('widget_configurations')
+        .select('user_id')
         .eq('shop_domain', widgetKeyShopDomain)
-        .is('user_id', null);
-      userResolutionDebug.backfilledShopifyShopsUserId = true;
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      userResolutionDebug.fromWidgetConfigurations = Boolean(cfgRow?.user_id);
+      if (cfgRow?.user_id) {
+        effectiveUserId = cfgRow.user_id;
+      }
     }
     userResolutionDebug.effectiveUserIdPresent = Boolean(effectiveUserId);
 
@@ -398,6 +269,22 @@ Deno.serve(async (req: Request) => {
 
     const sessionStartTime = new Date().toISOString();
     let sessionId = session_id && UUID_REGEX.test(String(session_id)) ? String(session_id) : null;
+    if (sessionId) {
+      const { data: existingSession } = await supabaseClient
+        .from('tryon_sessions')
+        .select('id, user_id, shop_name')
+        .eq('id', sessionId)
+        .maybeSingle();
+      const sameOwner = Boolean(
+        existingSession && (
+          (effectiveUserId && existingSession.user_id === effectiveUserId) ||
+          (!effectiveUserId && !existingSession.user_id && widgetKeyShopDomain && existingSession.shop_name === widgetKeyShopDomain)
+        ),
+      );
+      if (!sameOwner) {
+        sessionId = null;
+      }
+    }
     let sessionCreatedNow = false;
     let resolvedProductId =
       product_id !== null && product_id !== undefined && String(product_id).trim() !== ''

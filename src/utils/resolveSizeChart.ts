@@ -37,6 +37,11 @@ export async function resolveSizeChartRecord(
   const shop = String(opts.shopDomain || '').trim();
   if (!shop) return { record: null, error: null };
 
+  const { data: ownerData, error: ownerError } = await supabase.rpc('size_chart_owner_user_id', {
+    p_shop_domain: shop,
+  });
+  const ownerId = !ownerError && ownerData ? String(ownerData) : null;
+
   const product = String(opts.productHandle || '').trim();
   const collection = String(opts.collectionHandle || '').trim();
   const collectionId = String(opts.collectionId || '').trim();
@@ -57,6 +62,7 @@ export async function resolveSizeChartRecord(
         .eq('shop_domain', shop)
         .eq('product_handle', product)
         .limit(1);
+      if (ownerId) q = q.eq('user_id', ownerId);
       if (g) q = q.eq('gender', g);
       const { data, error } = await q.maybeSingle();
       if (error) lastError = error;
@@ -71,6 +77,7 @@ export async function resolveSizeChartRecord(
         .eq('collection_handle', collection)
         .eq('product_handle', '')
         .limit(1);
+      if (ownerId) q = q.eq('user_id', ownerId);
       if (g) q = q.eq('gender', g);
       const { data, error } = await q.maybeSingle();
       if (error) lastError = error;
@@ -81,6 +88,7 @@ export async function resolveSizeChartRecord(
         .select(CHART_SELECT)
         .eq('collection_id', collectionId)
         .limit(1);
+      if (ownerId) q = q.eq('user_id', ownerId);
       if (g) q = q.eq('gender', g);
       const { data, error } = await q.maybeSingle();
       if (error) lastError = error;
@@ -94,6 +102,7 @@ export async function resolveSizeChartRecord(
       .eq('collection_handle', '')
       .eq('product_handle', '')
       .limit(1);
+    if (ownerId) q = q.eq('user_id', ownerId);
     if (g) q = q.eq('gender', g);
     const { data, error } = await q.maybeSingle();
     if (error) lastError = error;
