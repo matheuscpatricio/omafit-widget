@@ -1086,6 +1086,7 @@ export function ShoeARWidget({
           interaction_count: interactionCount,
           shop_name: storeName,
           shop_domain: shopDomain,
+          public_id: publicId,
           language,
           product_name: productName,
           product_description: normalizedProductDescription,

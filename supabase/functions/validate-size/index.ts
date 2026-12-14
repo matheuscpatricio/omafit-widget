@@ -58,6 +58,26 @@ function isStylistConsultantRequest(data: ValidateSizeRequest): boolean {
   return Array.isArray(data.candidate_products) && data.candidate_products.length > 0;
 }
 
+async function bindRequestToActiveWidget(data: ValidateSizeRequest): Promise<boolean> {
+  const publicId = String(data.public_id || "").trim();
+  if (!publicId || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return false;
+  try {
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const { data: widget, error } = await supabase
+      .from("widget_keys")
+      .select("status, shop_domain, domain")
+      .eq("public_id", publicId)
+      .maybeSingle();
+    if (error || !widget || widget.status !== "active") return false;
+    const domain = String(widget.shop_domain || widget.domain || "").trim();
+    if (domain) data.shop_domain = domain;
+    return true;
+  } catch (e) {
+    console.warn("[validate-size] widget lookup failed:", e);
+    return false;
+  }
+}
+
 async function fetchShopBillingPlan(shopDomain: string | undefined): Promise<string | null> {
   const domain = String(shopDomain || "").trim();
   if (!domain || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return null;
@@ -129,6 +149,7 @@ interface ValidateSizeRequest {
   interaction_count?: number;
   shop_name?: string;
   shop_domain?: string;
+  public_id?: string;
   language?: string;
   custom_message?: string;
   product_name?: string;
@@ -2521,6 +2542,13 @@ Deno.serve(async (req: Request) => {
   try {
     let data: ValidateSizeRequest = normalizeRequestDisplayFields(await req.json());
     requestData = data;
+
+    if (!(await bindRequestToActiveWidget(data))) {
+      return new Response(JSON.stringify({ error: "Invalid widget" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     console.log('📦 DADOS RECEBIDOS EM VALIDATE-SIZE:');
     console.log('   • shop_name:', data.shop_name || 'não fornecido');
