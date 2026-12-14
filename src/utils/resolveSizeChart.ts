@@ -33,9 +33,11 @@ export function chartVisibleForStore(
   ownerUserId?: string | null
 ): boolean {
   const domain = String(row.shop_domain || '').trim();
-  if (domain && domain === shopDomain) return true;
-  if (!ownerUserId || row.user_id !== ownerUserId) return false;
-  return !domain || domain === shopDomain;
+  if (ownerUserId) {
+    if (row.user_id !== ownerUserId) return false;
+    return !domain || domain === shopDomain;
+  }
+  return Boolean(domain) && domain === shopDomain;
 }
 
 /**
@@ -128,7 +130,7 @@ export async function resolveSizeChartRecord(
 
   let query = supabase.from('size_charts').select(CHART_SELECT);
   if (ownerUserId) {
-    query = query.or(`shop_domain.eq.${shop},user_id.eq.${ownerUserId}`);
+    query = query.eq('user_id', ownerUserId);
   } else {
     query = query.eq('shop_domain', shop);
   }

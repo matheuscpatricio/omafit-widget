@@ -95,7 +95,9 @@ export function normalizeSettings(input: unknown): {
 
   const settings: OmafitSettings = {
     publicId,
-    widgetBaseUrl: widgetBaseUrl || DEFAULT_SETTINGS.widgetBaseUrl,
+    widgetBaseUrl: isHttpsWidgetUrl(widgetBaseUrl)
+      ? widgetBaseUrl
+      : DEFAULT_SETTINGS.widgetBaseUrl,
     widgetEnabled: readBoolean(source.widgetEnabled, true),
     linkText,
     primaryColor: primaryColor || DEFAULT_SETTINGS.primaryColor,
@@ -112,7 +114,7 @@ export function normalizeSettings(input: unknown): {
   if (publicId && (publicId === 'wgt_pub_default' || !PUBLIC_ID_PATTERN.test(publicId))) {
     issues.push({ field: 'publicId', code: 'public-id' })
   }
-  if (!isHttpsWidgetUrl(settings.widgetBaseUrl)) {
+  if (!isHttpsWidgetUrl(widgetBaseUrl || DEFAULT_SETTINGS.widgetBaseUrl)) {
     issues.push({ field: 'widgetBaseUrl', code: 'url' })
   }
   if (String(source.primaryColor ?? '').trim() && !COLOR_PATTERN.test(primaryColor)) {
@@ -124,12 +126,14 @@ export function normalizeSettings(input: unknown): {
   return { settings, issues }
 }
 
+const ALLOWED_WIDGET_HOSTS = new Set(['omafit.co', 'www.omafit.co'])
+
 export function isHttpsWidgetUrl(value: string): boolean {
   try {
     const url = new URL(value)
     if (url.protocol !== 'https:') return false
     if (url.username || url.password) return false
-    return Boolean(url.hostname)
+    return ALLOWED_WIDGET_HOSTS.has(url.hostname)
   } catch {
     return false
   }

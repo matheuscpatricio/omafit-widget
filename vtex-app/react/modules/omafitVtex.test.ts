@@ -11,6 +11,7 @@ import {
 import { toWidgetLocale } from './locale.ts'
 import { adoptDeviceId, isTrustedWidgetSource, parseCartRequest, readOrCreateDeviceId } from './messages.ts'
 import { canOpenWidget, normalizeSettings, resolveRuntimeSettings } from './settings.ts'
+import { chartVisibleForStore } from '../../../src/utils/resolveSizeChart.ts'
 import { backendShopDomain, buildShopDomain } from './shopDomain.ts'
 import { buildWidgetContext, buildWidgetUrl, encodeForSecondDecode } from './widgetUrl.ts'
 import { findVtexProductByHandle, mapVtexSearchHits } from './vtexCatalog.ts'
@@ -89,6 +90,21 @@ test('settings accept the public id and reject the private-looking placeholder',
   assert.equal(bad.issues.some((issue) => issue.code === 'public-id'), true)
   assert.equal(bad.issues.some((issue) => issue.code === 'url'), true)
   assert.equal(canOpenWidget(bad.settings), false)
+
+  const foreign = normalizeSettings({
+    publicId: 'wgt_pub_abc123def456',
+    widgetBaseUrl: 'https://evil.example/widget',
+  })
+  assert.equal(foreign.issues.some((issue) => issue.code === 'url'), true)
+  assert.equal(foreign.settings.widgetBaseUrl, 'https://omafit.co/widget')
+  assert.equal(canOpenWidget(foreign.settings), true)
+})
+
+test('size chart from another account is not used for this store', () => {
+  const foreign = { id: '1', user_id: 'attacker', shop_domain: 'loja.myvtex.com' }
+  const own = { id: '2', user_id: 'owner', shop_domain: 'loja.myvtex.com' }
+  assert.equal(chartVisibleForStore(foreign, 'loja.myvtex.com', 'owner'), false)
+  assert.equal(chartVisibleForStore(own, 'loja.myvtex.com', 'owner'), true)
 })
 
 test('site editor public id overrides an empty app setting', () => {
@@ -315,4 +331,5 @@ test('VTEX search maps linkText, sku and skips the current product', () => {
   assert.equal(mapped.products[0]?.catalog.variants[0]?.id, '501')
   const found = findVtexProductByHandle(raw, 'calca', 'https://loja.myvtex.com')
   assert.equal(found?.catalog.sizes[0], 'M')
+  assert.equal(findVtexProductByHandle(raw, 'inexistente', 'https://loja.myvtex.com'), null)
 })

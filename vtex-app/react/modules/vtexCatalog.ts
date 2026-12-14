@@ -156,7 +156,7 @@ export function findVtexProductByHandle(
   const mapped = list
     .map((item) => mapProduct(item, origin))
     .filter((item): item is VtexParentProduct => Boolean(item))
-  return mapped.find((item) => item.handle.toLowerCase() === wanted) || mapped[0] || null
+  return mapped.find((item) => item.handle.toLowerCase() === wanted) || null
 }
 
 export async function searchStoreCatalog(query: string, excludeHandle: string, origin: string) {
