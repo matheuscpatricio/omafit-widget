@@ -1,5 +1,4 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import Stripe from 'npm:stripe@17.7.0';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -16,43 +15,8 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const stripeSecret = Deno.env.get('STRIPE_SECRET_KEY')!;
-    const stripe = new Stripe(stripeSecret, {
-      apiVersion: '2024-12-18.acacia',
-    });
-
-    const priceIds = [
-      'price_1SL4RkHmxK0nVXtdMMKHgpCD',
-      'price_1SL4RkHmxK0nVXtdgkZXUalu',
-      'price_1SL4RkHmxK0nVXtdvywZ4buS',
-      'price_1SL4RkHmxK0nVXtdaIluRwms',
-    ];
-
-    const results = [];
-
-    for (const priceId of priceIds) {
-      try {
-        const price = await stripe.prices.retrieve(priceId);
-        results.push({
-          priceId,
-          valid: true,
-          amount: price.unit_amount,
-          currency: price.currency,
-          product: price.product,
-        });
-      } catch (error: any) {
-        results.push({
-          priceId,
-          valid: false,
-          error: error.message,
-        });
-      }
-    }
-
-    return new Response(JSON.stringify({
-      keyPrefix: stripeSecret.substring(0, 8),
-      results,
-    }), {
+    return new Response(JSON.stringify({ error: 'Not found' }), {
+      status: 404,
       headers: {
         ...corsHeaders,
         'Content-Type': 'application/json',

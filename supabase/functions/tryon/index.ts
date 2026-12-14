@@ -833,24 +833,28 @@ Deno.serve(async (req: Request) => {
           }
 
           if (shopDomain) {
-            const appUrl = Deno.env.get('SHOPIFY_APP_URL') || 'https://ranging-drill-proper-wayne.trycloudflare.com';
-            const billingResponse = await fetch(`${appUrl}/api/billing/usage`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                shopDomain: shopDomain,
-                imagesCount: 1
-              })
-            });
-
-            if (billingResponse.ok) {
-              const billingResult = await billingResponse.json();
-              console.log('[Billing] ✅ Uso registrado:', billingResult);
+            const appUrl = Deno.env.get('SHOPIFY_APP_URL')?.trim();
+            if (!appUrl) {
+              console.warn('SHOPIFY_APP_URL ausente. Uso não enviado.');
             } else {
-              const errorText = await billingResponse.text();
-              console.error('[Billing] ⚠️ Erro ao registrar uso:', errorText);
+              const billingResponse = await fetch(`${appUrl}/api/billing/usage`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  shopDomain: shopDomain,
+                  imagesCount: 1
+                })
+              });
+
+              if (billingResponse.ok) {
+                const billingResult = await billingResponse.json();
+                console.log('[Billing] ✅ Uso registrado:', billingResult);
+              } else {
+                const errorText = await billingResponse.text();
+                console.error('[Billing] ⚠️ Erro ao registrar uso:', errorText);
+              }
             }
           } else {
             console.warn('[Billing] ⚠️ shop_domain não encontrado para user_id:', effectiveUserId);
