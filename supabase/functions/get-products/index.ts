@@ -1,5 +1,4 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,23 +15,10 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-    );
-
-    const { data: products, error } = await supabaseClient
-      .from('products')
-      .select('id, name, description, category, garment_image, created_at')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      throw error;
-    }
-
     return new Response(
-      JSON.stringify({ success: true, products }),
+      JSON.stringify({ success: false, error: 'Not found' }),
       {
+        status: 404,
         headers: {
           ...corsHeaders,
           'Content-Type': 'application/json',
