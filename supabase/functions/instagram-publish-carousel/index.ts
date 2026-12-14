@@ -3,6 +3,7 @@ import {
   InstagramGraphError,
   publishInstagramCarousel,
 } from "../_shared/instagram-graph.ts";
+import { sharedSecretsMatch } from "../_shared/shared-secret.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,12 +37,10 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const publishSecret = Deno.env.get("INSTAGRAM_PUBLISH_SECRET")?.trim();
-  if (publishSecret) {
-    const headerSecret = req.headers.get("X-Instagram-Publish-Secret")?.trim();
-    if (headerSecret !== publishSecret) {
-      return unauthorized("Invalid X-Instagram-Publish-Secret");
-    }
+  const publishSecret = Deno.env.get("INSTAGRAM_PUBLISH_SECRET");
+  const headerSecret = req.headers.get("X-Instagram-Publish-Secret");
+  if (!sharedSecretsMatch(publishSecret, headerSecret)) {
+    return unauthorized("Invalid X-Instagram-Publish-Secret");
   }
 
   const accessToken = Deno.env.get("META_PAGE_ACCESS_TOKEN")?.trim();
