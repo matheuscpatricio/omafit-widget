@@ -86,6 +86,7 @@ export async function uploadTryOnModelImage(
     token?: string;
     path?: string;
     bucket?: string;
+    signedUrl?: string;
     error?: string;
   }>(metadataResponse);
   const uploadMetadata = uploadParsed.data;
@@ -103,6 +104,10 @@ export async function uploadTryOnModelImage(
 
   if (error) {
     throw new Error(`Failed to upload model image: ${error.message}`);
+  }
+
+  if (uploadMetadata?.signedUrl) {
+    return uploadMetadata.signedUrl;
   }
 
   const bucket = uploadMetadata.bucket || 'tryon-images';

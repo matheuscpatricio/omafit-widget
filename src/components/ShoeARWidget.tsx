@@ -15,6 +15,7 @@ import {
 } from '../utils/pickPreferredCollectionHandle';
 import { resolveSizeChartRecord } from '../utils/resolveSizeChart';
 import { resolveShopifyProductIdFromPage } from '../utils/shopifyProductId';
+import { isTrustedWidgetParentMessage } from '../utils/widgetMessageSource';
 import { useTryonLayoutPreference } from '../hooks/useTryonLayoutPreference';
 import type { TryonLayoutMode } from '../utils/parseTryonLayoutFromUrl';
 import { TryOnLayoutShellSidebar } from './tryon/TryOnLayoutShellSidebar';
@@ -1206,6 +1207,7 @@ export function ShoeARWidget({
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      if (!isTrustedWidgetParentMessage(event)) return;
       if (event.data.type !== 'omafit-add-to-cart-result') return;
 
       setIsAddingToCart(false);

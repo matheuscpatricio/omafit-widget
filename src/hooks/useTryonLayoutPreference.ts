@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { isTryonWidgetEmbedded } from '../utils/isTryonWidgetEmbedded';
+import { isTrustedWidgetParentMessage } from '../utils/widgetMessageSource';
 import { parseTryonLayoutFromLocation, type TryonLayoutMode } from '../utils/parseTryonLayoutFromUrl';
 
 export type TryonLayoutPreferenceState = TryonLayoutMode | 'pending';
@@ -77,6 +78,7 @@ export function useTryonLayoutPreference({ shopDomain, layoutOverride, onLayoutR
 
   useEffect(() => {
     const onMsg = (event: MessageEvent) => {
+      if (!isTrustedWidgetParentMessage(event)) return;
       const d = event.data as Record<string, unknown> | null;
       if (!d || typeof d !== 'object') return;
       if (d.type !== 'omafit-context' && d.type !== 'omafit-config-update') return;
