@@ -8,6 +8,7 @@ import {
   pickPreferredCollectionHandle,
 } from '../utils/pickPreferredCollectionHandle';
 import { supabase } from '../lib/supabase';
+import { isTrustedWidgetParentMessage } from '../utils/widgetMessageSource';
 import { hasGrowthPlusPlan } from '../utils/shopifyPlanAccess';
 import { fetchOmafitProductByHandle } from '../utils/omafitCatalogClient';
 import { getOmafitCatalogRuntimeConfig } from '../utils/omafitEnv';
@@ -752,6 +753,7 @@ export function WidgetPage() {
     }
 
     const handleMessage = (event: MessageEvent) => {
+      if (!isTrustedWidgetParentMessage(event)) return;
       console.log('📨 Mensagem recebida:', event.data.type);
       const msgType = event?.data?.type;
       const msgLayout = event?.data?.tryon_layout ?? event?.data?.tryonLayout;

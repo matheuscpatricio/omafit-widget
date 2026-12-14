@@ -4,6 +4,7 @@ import { Upload, Camera, ArrowRight, ArrowLeft, Mail, AlertCircle, Info, Shoppin
 import { SizeCalculator, SizeCalculatorData } from './SizeCalculator';
 import { calculateIdealSize } from '../utils/sizeCalculation';
 import { resolveBodyLengthReference } from '../utils/bodyLengthReference';
+import { isTrustedWidgetParentMessage } from '../utils/widgetMessageSource';
 import { supabase } from '../lib/supabase';
 import {
   resolveCollectionHandleWithSavedSizeChart,
@@ -1297,6 +1298,7 @@ export function TryOnWidget({
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      if (!isTrustedWidgetParentMessage(event)) return;
       // Contexto da coleção (handle + gender + type + elasticity)
       if (event.data.type === 'omafit-product-images') {
         const next = parseProductImagesMessage(event.data.images);
