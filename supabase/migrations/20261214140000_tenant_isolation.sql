@@ -61,7 +61,7 @@ CREATE POLICY "Authenticated users can view own tryon sessions"
       AND EXISTS (
         SELECT 1
         FROM public.products
-        WHERE products.id = tryon_sessions.product_id
+        WHERE products.id::text = tryon_sessions.product_id
           AND products.user_id = (SELECT auth.uid())
       )
     )
@@ -98,7 +98,7 @@ CREATE POLICY "Authenticated users can view measurements from own sessions"
             AND EXISTS (
               SELECT 1
               FROM public.products
-              WHERE products.id = tryon_sessions.product_id
+              WHERE products.id::text = tryon_sessions.product_id
                 AND products.user_id = (SELECT auth.uid())
             )
           )
