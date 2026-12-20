@@ -695,8 +695,10 @@ Deno.serve(async (req: Request) => {
         }
 
         if (billingShopDomain) {
-          const appUrl = Deno.env.get('SHOPIFY_APP_URL') || 'https://ranging-drill-proper-wayne.trycloudflare.com';
-
+          const appUrl = Deno.env.get('SHOPIFY_APP_URL')?.trim();
+          if (!appUrl) {
+            console.warn('SHOPIFY_APP_URL ausente. Uso não enviado.');
+          } else {
           const billingResponse = await fetch(`${appUrl}/api/billing/usage`, {
             method: 'POST',
             headers: {
@@ -711,6 +713,7 @@ Deno.serve(async (req: Request) => {
           if (!billingResponse.ok) {
             const errorText = await billingResponse.text().catch(() => '');
             console.error('[Billing] ⚠️ Erro ao registrar uso do cálculo de calçados:', errorText || billingResponse.statusText);
+          }
           }
         }
       } catch (billingError) {

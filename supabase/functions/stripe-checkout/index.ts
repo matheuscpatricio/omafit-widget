@@ -1,6 +1,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Stripe from 'npm:stripe@17.7.0';
 import { createClient } from 'npm:@supabase/supabase-js@2.49.1';
+import { isAllowedCheckoutReturnUrl, isAllowedStripePriceId } from '../_shared/checkout-guard.ts';
 
 const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
 const stripeSecret = Deno.env.get('STRIPE_SECRET_KEY')!;
@@ -45,8 +46,7 @@ Deno.serve(async (req) => {
 
     const { price_id, success_url, cancel_url, mode } = await req.json();
 
-    console.log('Received price_id:', price_id);
-    console.log('Stripe secret key prefix:', stripeSecret.substring(0, 8));
+    console.log('Received checkout request');
 
     const error = validateParameters(
       { price_id, success_url, cancel_url, mode },
@@ -60,6 +60,10 @@ Deno.serve(async (req) => {
 
     if (error) {
       return corsResponse({ error }, 400);
+    }
+
+    if (!isAllowedStripePriceId(price_id) || !isAllowedCheckoutReturnUrl(success_url) || !isAllowedCheckoutReturnUrl(cancel_url)) {
+      return corsResponse({ error: 'Invalid checkout parameters' }, 400);
     }
 
     const authHeader = req.headers.get('Authorization')!;
