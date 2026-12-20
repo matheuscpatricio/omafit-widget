@@ -7,6 +7,7 @@ import {
 import { parseTryonLayoutFromLocation, type TryonLayoutMode } from '../utils/parseTryonLayoutFromUrl';
 import { readWidgetInitialStoreLanguage, readWidgetSearchBootstrap } from '../utils/readWidgetSearchBootstrap';
 import { useTryonMobileFullscreenChrome } from '../hooks/useTryonMobileFullscreenChrome';
+import { isTrustedWidgetParentMessage } from '../utils/widgetMessageSource';
 
 const normalizeWidgetLanguage = (value: unknown): 'pt' | 'es' | 'en' | null => {
   const raw = String(value || '').trim().toLowerCase().replace('_', '-');
@@ -202,6 +203,7 @@ export function ShoeARWidgetPage() {
     }
 
     const handleMessage = (event: MessageEvent) => {
+      if (!isTrustedWidgetParentMessage(event)) return;
       if (event.data.type === 'omafit-context' || event.data.type === 'omafit-config-update') {
         if (event.data.storeName) setStoreName(event.data.storeName);
         if (event.data.storeLogo) setStoreLogo(event.data.storeLogo);
