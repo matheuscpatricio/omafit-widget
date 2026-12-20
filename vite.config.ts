@@ -50,10 +50,12 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
-          manualChunks: {
-            'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-            'vendor-mediapipe': ['@mediapipe/tasks-vision'],
-            'vendor-supabase': ['@supabase/supabase-js'],
+          manualChunks(id: string) {
+            if (id.includes('node_modules/react-router') || id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
+              return 'vendor-react';
+            }
+            if (id.includes('@mediapipe/tasks-vision')) return 'vendor-mediapipe';
+            if (id.includes('@supabase/supabase-js')) return 'vendor-supabase';
           },
         },
       },
@@ -69,7 +71,7 @@ export default defineConfig(({ mode }) => {
       format: 'es',
       rollupOptions: {
         output: {
-          inlineDynamicImports: true,
+          codeSplitting: false,
         },
       },
     },
