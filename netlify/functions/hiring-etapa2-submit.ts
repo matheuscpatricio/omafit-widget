@@ -1,4 +1,5 @@
 import type { Handler } from '@netlify/functions';
+import { parseHiringSubmission } from '../../src/utils/hiringSubmissionGuard';
 
 const TO_EMAIL = 'contato@omafit.co';
 
@@ -31,15 +32,11 @@ export const handler: Handler = async (event) => {
     return json(400, { ok: false, error: 'Invalid JSON' });
   }
 
-  const subject = (body.subject || '').trim();
-  const text = (body.text || '').trim();
-  const candidateEmail = (body.candidate_email || '').trim();
-  const candidateName = (body.candidate_name || '').trim();
-  const responseId = (body.response_id || '').trim();
-
-  if (!subject || !text || !candidateEmail) {
+  const submission = parseHiringSubmission(body);
+  if (!submission) {
     return json(400, { ok: false, error: 'Missing subject, text or candidate_email' });
   }
+  const { subject, text, candidateEmail, candidateName, responseId } = submission;
 
   const resendKey = process.env.RESEND_API_KEY?.trim();
   if (resendKey) {
@@ -111,7 +108,7 @@ export const handler: Handler = async (event) => {
     }
 
     console.error('[hiring-etapa2-submit] FormSubmit rejected:', res.status, raw);
-    return json(502, { ok: false, error: 'Email provider failed', detail: msg || raw.slice(0, 300) });
+    return json(502, { ok: false, error: 'Email provider failed' });
   } catch (err) {
     console.error('[hiring-etapa2-submit] FormSubmit exception:', err);
     return json(500, { ok: false, error: 'Submit failed' });
