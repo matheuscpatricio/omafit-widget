@@ -553,7 +553,7 @@ def _run_inference_with_garment_cache(
         details["garment_prep_seconds"] = round(time.perf_counter() - garment_started, 3)
 
         def _prepare_tensor(img: np.ndarray) -> torch.Tensor:
-            t = numpy_to_torch(img).unsqueeze(0)
+            t = numpy_to_torch(img).repeat(1, 1, 1, 1)
             t = normalize_uint8_to_neg1_1(t)
             return t.to(device=pipeline.device, dtype=pipeline.inference_dtype)
 

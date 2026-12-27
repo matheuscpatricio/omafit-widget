@@ -14,3 +14,4 @@ einops>=0.6.0
 onnxruntime-gpu>=1.14.0
 matplotlib>=3.5.0
 fashn-human-parser>=0.1.1
+transformers==5.3.0

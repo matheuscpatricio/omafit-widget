@@ -100,7 +100,7 @@ def load_settings() -> Settings:
         enable_person_prep_cache=_parse_bool_env("ENABLE_PERSON_PREP_CACHE", True),
         person_prep_cache_ttl_seconds=person_prep_cache_ttl_seconds,
         person_prep_memory_cache_size=person_prep_memory_cache_size,
-        enable_torch_compile=_parse_bool_env("ENABLE_TORCH_COMPILE", True),
+        enable_torch_compile=_parse_bool_env("ENABLE_TORCH_COMPILE", False),
         torch_compile_mode=torch_compile_mode,
         enable_pipeline_warmup=_parse_bool_env("ENABLE_PIPELINE_WARMUP", True),
         prefer_bfloat16=_parse_bool_env("PREFER_BFLOAT16", True),

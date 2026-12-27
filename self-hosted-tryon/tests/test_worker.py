@@ -247,5 +247,15 @@ class WorkerOptimizationTests(unittest.TestCase):
                 self.assertEqual(list(test_settings.garment_prep_cache_dir.glob("*")), [])
 
 
+
+    def test_default_torch_compile_is_disabled(self):
+        with patch.dict("os.environ", {}, clear=True):
+            loaded = worker_mod.settings.__class__.__module__
+            import importlib
+            cfg_mod = importlib.import_module(loaded)
+            s = cfg_mod.load_settings()
+            self.assertFalse(s.enable_torch_compile)
+
+
 if __name__ == "__main__":
     unittest.main()
