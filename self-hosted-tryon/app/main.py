@@ -42,6 +42,8 @@ def healthcheck() -> dict:
         "enable_torch_compile": settings.enable_torch_compile,
         "torch_compile_mode": settings.torch_compile_mode,
         "enable_garment_prep_cache": settings.enable_garment_prep_cache,
+        "enable_person_prep_cache": settings.enable_person_prep_cache,
+        "person_prep_cache_ttl_seconds": settings.person_prep_cache_ttl_seconds,
         "output_image_format": settings.output_image_format,
     }
 
@@ -55,6 +57,8 @@ def submit_job(payload: SubmitJobRequest, queue: Queue = Depends(get_queue)) -> 
         category=payload.category,
         session_id=payload.session_id,
         public_id=payload.public_id,
+        model_image_hash=payload.model_image_hash,
+        num_timesteps=payload.num_timesteps,
         result_ttl=settings.result_ttl,
     )
     job.meta.update(
