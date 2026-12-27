@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.staticfiles import StaticFiles
 from redis import Redis
-from rq import Queue
+from rq import Queue, Worker
 from rq.job import Job
 
 from .config import settings
@@ -22,6 +22,16 @@ def get_queue() -> Queue:
     return Queue(settings.queue_name, connection=get_redis(), default_timeout=settings.job_timeout)
 
 
+def count_active_workers(queue: Queue) -> int:
+    workers = Worker.all(queue=queue)
+    active = 0
+    for worker in workers:
+        state = worker.get_state()
+        if state != "suspended":
+            active += 1
+    return active
+
+
 def require_auth(authorization: Optional[str] = Header(default=None)) -> None:
     if not settings.auth_token:
         return
@@ -32,9 +42,17 @@ def require_auth(authorization: Optional[str] = Header(default=None)) -> None:
 
 @app.get("/health")
 def healthcheck() -> dict:
+    active_workers: Optional[int] = None
+    try:
+        active_workers = count_active_workers(get_queue())
+    except Exception:
+        active_workers = None
+
     return {
         "ok": True,
         "queue": settings.queue_name,
+        "active_workers": active_workers,
+        "worker_ready": bool(active_workers and active_workers > 0),
         "output_storage_backend": settings.output_storage_backend,
         "outputs_dir": str(settings.outputs_dir),
         "weights_dir": str(settings.weights_dir),
@@ -50,6 +68,20 @@ def healthcheck() -> dict:
 
 @app.post("/jobs", response_model=SubmitJobResponse, dependencies=[Depends(require_auth)])
 def submit_job(payload: SubmitJobRequest, queue: Queue = Depends(get_queue)) -> SubmitJobResponse:
+    try:
+        active_workers = count_active_workers(queue)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to verify active try-on workers; queue unavailable",
+        ) from exc
+
+    if active_workers < 1:
+        raise HTTPException(
+            status_code=503,
+            detail=f"No active worker listening on queue '{settings.queue_name}'; warming up or unavailable",
+        )
+
     job = queue.enqueue(
         run_tryon_job,
         person_image_url=str(payload.person_image_url),
