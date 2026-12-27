@@ -17,7 +17,7 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
   pt: {
     back: 'Voltar',
     title: 'Política de Privacidade',
-    updatedAt: 'Última atualização: 26 de novembro de 2025',
+    updatedAt: 'Última atualização: 27 de dezembro de 2026',
     introTitle: 'Introdução',
     introText: 'A Omafit ("nós", "nosso" ou "nos") está comprometida em proteger sua privacidade. Esta Política de Privacidade explica como coletamos, usamos, divulgamos e protegemos suas informações quando você usa nossa plataforma de try-on virtual com inteligência artificial.',
     collectTitle: 'Informações que Coletamos',
@@ -85,12 +85,21 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     changesText: 'Podemos atualizar esta Política de Privacidade periodicamente. Notificaremos você sobre mudanças significativas por e-mail ou por meio de um aviso em nossa plataforma.',
     contactTitle: 'Contato',
     contactText: 'Se você tiver dúvidas sobre esta Política de Privacidade ou sobre como tratamos seus dados, entre em contato:',
+    gcalTitle: 'Integração com Google Calendar (Omafit CRM)',
+    gcalIntro: 'Quando um usuário autorizado do Omafit CRM (sócio, representante ou parceiro comercial) conecta sua conta Google, solicitamos apenas os escopos mínimos necessários para agendamento de demonstrações:',
+    gcalScope1: 'calendar.freebusy — leitura apenas de intervalos ocupado/livre para consultar horários disponíveis, sem armazenar detalhes de eventos pessoais.',
+    gcalScope2: 'calendar.events — criação e gerenciamento de eventos de demonstração comercial com link automático do Google Meet.',
+    gcalSecurity: 'Os tokens OAuth do Google são armazenados criptografados em repouso (AES-256-GCM) e podem ser desconectados/revogados a qualquer momento em crm.omafit.co/perfil ou nas permissões da sua Conta Google.',
+    gcalNoShare: 'Não vendemos, não compartilhamos dados do Google Calendar com terceiros e não utilizamos dados obtidos via APIs do Google para treinar modelos de inteligência artificial ou para fins publicitários.',
+    gcalLimitedUsePrefix: 'O uso e a transferência pela Omafit de informações recebidas das APIs do Google seguem a ',
+    gcalLimitedUseLink: 'Google API Services User Data Policy',
+    gcalLimitedUseSuffix: ', incluindo os requisitos de Uso Limitado (Limited Use).',
     emailLabel: 'E-mail:',
   },
   en: {
     back: 'Back',
     title: 'Privacy Policy',
-    updatedAt: 'Last updated: November 26, 2025',
+    updatedAt: 'Last updated: December 27, 2026',
     introTitle: 'Introduction',
     introText: 'Omafit ("we", "our" or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose and protect your information when you use our AI-powered virtual try-on platform.',
     collectTitle: 'Information We Collect',
@@ -158,12 +167,21 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     changesText: 'We may update this Privacy Policy periodically. We will notify you of significant changes by email or through a notice on our platform.',
     contactTitle: 'Contact',
     contactText: 'If you have questions about this Privacy Policy or how we handle your data, contact us:',
+    gcalTitle: 'Google Calendar Integration (Omafit CRM)',
+    gcalIntro: 'When an authorized Omafit CRM user (partner or sales representative) connects their Google account, we request only the minimum scopes required to schedule sales demonstrations:',
+    gcalScope1: 'calendar.freebusy — read-only access to free/busy time intervals to find available demo slots without storing personal event details.',
+    gcalScope2: 'calendar.events — creating and managing sales demonstration events with an automatic Google Meet link.',
+    gcalSecurity: 'Google OAuth tokens are stored encrypted at rest (AES-256-GCM) and can be disconnected or revoked at any time in crm.omafit.co/perfil or in your Google Account security permissions.',
+    gcalNoShare: 'We never sell or share Google Calendar data with third parties and never use data received from Google APIs to train AI/ML models or for advertising.',
+    gcalLimitedUsePrefix: 'Omafit\'s use and transfer to any other app of information received from Google APIs will adhere to the ',
+    gcalLimitedUseLink: 'Google API Services User Data Policy',
+    gcalLimitedUseSuffix: ', including the Limited Use requirements.',
     emailLabel: 'Email:',
   },
   es: {
     back: 'Volver',
     title: 'Política de Privacidad',
-    updatedAt: 'Última actualización: 26 de noviembre de 2025',
+    updatedAt: 'Última actualización: 27 de diciembre de 2026',
     introTitle: 'Introducción',
     introText: 'Omafit ("nosotros", "nuestro" o "nos") está comprometida con la protección de tu privacidad. Esta Política de Privacidad explica cómo recopilamos, usamos, divulgamos y protegemos tu información cuando usas nuestra plataforma de probador virtual con IA.',
     collectTitle: 'Información que Recopilamos',
@@ -231,6 +249,15 @@ const privacyTranslations: Record<PublicLocale, Record<string, string>> = {
     changesText: 'Podemos actualizar esta Política de Privacidad periódicamente. Te notificaremos cambios significativos por correo electrónico o mediante un aviso en nuestra plataforma.',
     contactTitle: 'Contacto',
     contactText: 'Si tienes dudas sobre esta Política de Privacidad o sobre cómo tratamos tus datos, contáctanos:',
+    gcalTitle: 'Integración con Google Calendar (Omafit CRM)',
+    gcalIntro: 'Cuando un usuario autorizado de Omafit CRM (socio o representante comercial) conecta su cuenta de Google, solicitamos únicamente los permisos mínimos necesarios para agendar demostraciones:',
+    gcalScope1: 'calendar.freebusy — lectura de intervalos ocupado/libre para consultar horarios disponibles sin almacenar detalles de eventos personales.',
+    gcalScope2: 'calendar.events — creación y gestión de eventos de demostración comercial con enlace automático de Google Meet.',
+    gcalSecurity: 'Los tokens OAuth de Google se almacenan cifrados en reposo (AES-256-GCM) y pueden desconectarse o revocarse en cualquier momento en crm.omafit.co/perfil o desde los permisos de tu Cuenta de Google.',
+    gcalNoShare: 'No vendemos ni compartimos datos de Google Calendar con terceros y no utilizamos datos recibidos de las APIs de Google para entrenar modelos de IA ni para publicidad.',
+    gcalLimitedUsePrefix: 'El uso y la transferencia por parte de Omafit de la información recibida de las APIs de Google cumple con la ',
+    gcalLimitedUseLink: 'Google API Services User Data Policy',
+    gcalLimitedUseSuffix: ', incluidos los requisitos de Uso Limitado (Limited Use).',
     emailLabel: 'Correo:',
   }
 };
@@ -341,6 +368,32 @@ export function PrivacyPolicyPage() {
                 <li>{t.imageItem3}</li>
                 <li>{t.imageItem4}</li>
               </ul>
+            </div>
+          </section>
+
+          {/* Google Calendar API & Limited Use */}
+          <section>
+            <div className="rounded-2xl border border-oma-accent/30 bg-oma-canvas/50 p-6">
+              <h2 className="mb-3 text-2xl font-semibold tracking-tight text-oma-cream">{t.gcalTitle}</h2>
+              <p className="mb-3 leading-relaxed text-oma-muted">{t.gcalIntro}</p>
+              <ul className="ml-4 mb-4 list-inside list-disc space-y-2 text-oma-muted">
+                <li>{t.gcalScope1}</li>
+                <li>{t.gcalScope2}</li>
+              </ul>
+              <p className="mb-3 leading-relaxed text-oma-muted">{t.gcalSecurity}</p>
+              <p className="mb-3 leading-relaxed text-oma-muted">{t.gcalNoShare}</p>
+              <p className="leading-relaxed text-oma-muted">
+                {t.gcalLimitedUsePrefix}
+                <a
+                  href="https://developers.google.com/terms/api-services-user-data-policy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-oma-accent hover:underline"
+                >
+                  {t.gcalLimitedUseLink}
+                </a>
+                {t.gcalLimitedUseSuffix}
+              </p>
             </div>
           </section>
 

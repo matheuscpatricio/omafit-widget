@@ -122,6 +122,7 @@ function App() {
         <Route path="/auth" element={<AuthWrapper />} />
         <Route path="/chatgpt/connect" element={<ChatGptConnectPage />} />
         <Route path="/privacidade" element={<PrivacyPolicyPage />} />
+        <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route
           path="/pricing"
           element={
