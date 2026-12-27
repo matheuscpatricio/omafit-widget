@@ -14,6 +14,7 @@ def _parse_bool_env(name: str, default: bool) -> bool:
 class Settings:
     auth_token: str
     num_timesteps: int
+    worker_concurrency: int
     redis_url: str
     queue_name: str
     host: str
@@ -85,6 +86,7 @@ def load_settings() -> Settings:
     return Settings(
         auth_token=os.getenv("FASHN_TRYON_AUTH_TOKEN", ""),
         num_timesteps=num_timesteps,
+        worker_concurrency=max(1, min(4, int(os.getenv("WORKER_CONCURRENCY", "2")))),
         redis_url=os.getenv("REDIS_URL", "redis://localhost:6379/0"),
         queue_name=os.getenv("RQ_QUEUE_NAME", "tryon"),
         host=os.getenv("HOST", "0.0.0.0"),
@@ -100,7 +102,7 @@ def load_settings() -> Settings:
         enable_person_prep_cache=_parse_bool_env("ENABLE_PERSON_PREP_CACHE", True),
         person_prep_cache_ttl_seconds=person_prep_cache_ttl_seconds,
         person_prep_memory_cache_size=person_prep_memory_cache_size,
-        enable_torch_compile=_parse_bool_env("ENABLE_TORCH_COMPILE", True),
+        enable_torch_compile=_parse_bool_env("ENABLE_TORCH_COMPILE", False),
         torch_compile_mode=torch_compile_mode,
         enable_pipeline_warmup=_parse_bool_env("ENABLE_PIPELINE_WARMUP", True),
         prefer_bfloat16=_parse_bool_env("PREFER_BFLOAT16", True),
