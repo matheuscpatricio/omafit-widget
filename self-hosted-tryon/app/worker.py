@@ -381,12 +381,13 @@ def warmup_pipeline() -> float:
         dtype = pipeline.inference_dtype
         h, w = tryon_model.input_shape
         dummy_rgb = torch.zeros((1, 3, h, w), dtype=dtype, device=device)
+        dummy_pose = torch.zeros((1, 1, h, w), dtype=dtype, device=device)
         dummy_cat = torch.tensor([1], device=device)
         pipeline._sample(
             ca_images=dummy_rgb,
             garment_images=dummy_rgb,
-            person_poses=dummy_rgb,
-            garment_poses=dummy_rgb,
+            person_poses=dummy_pose,
+            garment_poses=dummy_pose,
             garment_categories=dummy_cat,
             num_timesteps=2,
             use_tqdm=False,
