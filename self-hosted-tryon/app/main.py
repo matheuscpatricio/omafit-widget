@@ -10,7 +10,7 @@ from .config import settings
 from .schemas import JobStatusResponse, SubmitJobRequest, SubmitJobResponse
 from .worker import run_tryon_job
 
-app = FastAPI(title="Omafit Self-Hosted Try-On", version="1.0.0")
+app = FastAPI(title="Omafit Self-Hosted Try-On", version="1.1.0")
 app.mount("/outputs", StaticFiles(directory=str(settings.outputs_dir)), name="outputs")
 
 
@@ -39,6 +39,10 @@ def healthcheck() -> dict:
         "outputs_dir": str(settings.outputs_dir),
         "weights_dir": str(settings.weights_dir),
         "num_timesteps": settings.num_timesteps,
+        "enable_torch_compile": settings.enable_torch_compile,
+        "torch_compile_mode": settings.torch_compile_mode,
+        "enable_garment_prep_cache": settings.enable_garment_prep_cache,
+        "output_image_format": settings.output_image_format,
     }
 
 

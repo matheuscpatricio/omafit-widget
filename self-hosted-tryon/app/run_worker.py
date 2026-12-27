@@ -4,7 +4,7 @@ from redis import Redis
 from rq import Queue, SimpleWorker
 
 from .config import settings
-from .worker import _load_pipeline
+from .worker import _load_pipeline, warmup_pipeline
 
 
 _LOGGER = logging.getLogger("omafit.tryon.bootstrap")
@@ -27,6 +27,9 @@ def main() -> None:
             load_seconds,
             cache_hit,
         )
+        warmup_seconds = warmup_pipeline()
+        if warmup_seconds > 0:
+            _LOGGER.info("Pipeline warmup completed before worker loop (seconds=%.3f)", warmup_seconds)
     except Exception:
         _LOGGER.exception("Pipeline preload failed; worker will retry lazily on first job")
 
