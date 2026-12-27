@@ -256,6 +256,7 @@ class WorkerOptimizationTests(unittest.TestCase):
             cfg_mod = importlib.import_module(loaded)
             s = cfg_mod.load_settings()
             self.assertFalse(s.enable_torch_compile)
+            self.assertEqual(s.worker_concurrency, 1)
 
 
 
