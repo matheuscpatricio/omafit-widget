@@ -9,6 +9,8 @@ class SubmitJobRequest(BaseModel):
     category: Literal["tops", "bottoms", "one-pieces"] = "tops"
     session_id: Optional[str] = None
     public_id: Optional[str] = None
+    model_image_hash: Optional[str] = None
+    num_timesteps: Optional[int] = Field(default=None, ge=8, le=50)
 
 
 class SubmitJobResponse(BaseModel):

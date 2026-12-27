@@ -24,6 +24,88 @@ _PIPELINE_META: dict[str, Any] = {
     "warmed_up": False,
 }
 _GARMENT_PREP_MEMORY_CACHE: "OrderedDict[str, Tuple[np.ndarray, np.ndarray]]" = OrderedDict()
+# RAM-only short-TTL cache for shopper person preprocessing (never written to disk for privacy/LGPD).
+# Stores (expires_at_monotonic, person_np, person_pose_img_resized, person_seg_pred).
+_PERSON_PREP_MEMORY_CACHE: "OrderedDict[str, Tuple[float, np.ndarray, np.ndarray, np.ndarray]]" = OrderedDict()
+_SHA256_HEX_CHARS = set("0123456789abcdef")
+
+
+def _normalize_person_hash(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    cleaned = value.strip().lower()
+    if len(cleaned) == 64 and all(ch in _SHA256_HEX_CHARS for ch in cleaned):
+        return cleaned
+    return None
+
+
+def _canonicalize_person_url(url: str) -> str:
+    raw = (url or "").strip()
+    if not raw:
+        return ""
+    return raw.split("?", 1)[0].split("#", 1)[0]
+
+
+def _build_person_prep_cache_key(
+    person_url: str,
+    model_image_hash: Optional[str],
+    input_shape: Optional[Tuple[int, int]] = None,
+) -> Optional[str]:
+    normalized_hash = _normalize_person_hash(model_image_hash)
+    identity = f"sha256:{normalized_hash}" if normalized_hash else f"url:{_canonicalize_person_url(person_url)}"
+    if identity in {"sha256:", "url:"}:
+        return None
+    shape_token = f"{input_shape[0]}x{input_shape[1]}" if input_shape else "default"
+    raw = f"person_prep_v1|{identity}|{shape_token}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _load_person_prep_cache(
+    cache_key: Optional[str],
+    *,
+    now: Optional[float] = None,
+) -> Optional[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    if not cache_key or not settings.enable_person_prep_cache or settings.person_prep_memory_cache_size <= 0:
+        return None
+    entry = _PERSON_PREP_MEMORY_CACHE.get(cache_key)
+    if entry is None:
+        return None
+    expires_at, person_np, person_pose_img, person_seg_pred = entry
+    current = time.monotonic() if now is None else now
+    if current >= expires_at:
+        _PERSON_PREP_MEMORY_CACHE.pop(cache_key, None)
+        return None
+    _PERSON_PREP_MEMORY_CACHE.move_to_end(cache_key)
+    return person_np, person_pose_img, person_seg_pred
+
+
+def _save_person_prep_cache(
+    cache_key: Optional[str],
+    person_np: np.ndarray,
+    person_pose_img: np.ndarray,
+    person_seg_pred: np.ndarray,
+    *,
+    now: Optional[float] = None,
+) -> None:
+    if (
+        not cache_key
+        or not settings.enable_person_prep_cache
+        or settings.person_prep_memory_cache_size <= 0
+        or settings.person_prep_cache_ttl_seconds <= 0
+    ):
+        return
+    current = time.monotonic() if now is None else now
+    expires_at = current + float(settings.person_prep_cache_ttl_seconds)
+    _PERSON_PREP_MEMORY_CACHE[cache_key] = (
+        expires_at,
+        person_np,
+        person_pose_img,
+        person_seg_pred,
+    )
+    _PERSON_PREP_MEMORY_CACHE.move_to_end(cache_key)
+    while len(_PERSON_PREP_MEMORY_CACHE) > settings.person_prep_memory_cache_size:
+        _PERSON_PREP_MEMORY_CACHE.popitem(last=False)
+
 _HTTP_SESSION: Optional[requests.Session] = None
 _LOGGER = logging.getLogger("omafit.tryon.worker")
 
@@ -111,22 +193,27 @@ def _download_images_parallel(
     person_path: Path,
     garment_path: Path,
     *,
+    skip_person_download: bool = False,
     skip_garment_download: bool = False,
 ) -> dict:
-    """Baixa pessoa e roupa em paralelo para reduzir tempo total de download."""
-    if skip_garment_download:
+    """Baixa pessoa e roupa em paralelo, pulando o download quando o tensor já está em cache."""
+    def _skipped(url: str) -> dict:
         return {
-            "person": _download_image(person_url, person_path),
-            "garment": {
-                "url": garment_url,
-                "bytes": 0,
-                "status_code": 200,
-                "content_type": None,
-                "seconds": 0.0,
-                "cache_hit": True,
-                "skipped_for_prep_cache": True,
-            },
+            "url": url,
+            "bytes": 0,
+            "status_code": 200,
+            "content_type": None,
+            "seconds": 0.0,
+            "cache_hit": True,
+            "skipped_for_prep_cache": True,
         }
+
+    if skip_person_download and skip_garment_download:
+        return {"person": _skipped(person_url), "garment": _skipped(garment_url)}
+    if skip_garment_download:
+        return {"person": _download_image(person_url, person_path), "garment": _skipped(garment_url)}
+    if skip_person_download:
+        return {"person": _skipped(person_url), "garment": _download_cached_garment(garment_url, garment_path)}
 
     results = {}
     with ThreadPoolExecutor(max_workers=2) as ex:
@@ -329,7 +416,7 @@ def _supports_cached_garment_inference(pipeline: Any) -> bool:
 def _run_inference_with_garment_cache(
     pipeline: Any,
     *,
-    person_image: Image.Image,
+    person_image: Optional[Image.Image],
     garment_image: Optional[Image.Image],
     garment_url: str,
     category: str,
@@ -339,17 +426,26 @@ def _run_inference_with_garment_cache(
     skip_cfg_last_n_steps: int = 1,
     seed: int = 42,
     segmentation_free: bool = True,
+    preloaded_person_prep: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray]] = None,
+    person_cache_key: Optional[str] = None,
     preloaded_garment_prep: Optional[Tuple[np.ndarray, np.ndarray]] = None,
     garment_cache_key: Optional[str] = None,
 ) -> Tuple[Any, dict[str, Any]]:
     details: dict[str, Any] = {
+        "person_prep_cache_hit": False,
         "garment_prep_cache_hit": False,
         "person_prep_seconds": 0.0,
         "garment_prep_seconds": 0.0,
         "sampling_seconds": 0.0,
+        "peak_vram_mb": None,
     }
 
-    if not settings.enable_garment_prep_cache or not _supports_cached_garment_inference(pipeline):
+    if (
+        (not settings.enable_garment_prep_cache and not settings.enable_person_prep_cache)
+        or not _supports_cached_garment_inference(pipeline)
+    ):
+        if person_image is None:
+            raise RuntimeError("person_image is required when prep cache is unavailable")
         if garment_image is None:
             raise RuntimeError("garment_image is required when garment prep cache is unavailable")
         sampling_started = time.perf_counter()
@@ -389,12 +485,28 @@ def _run_inference_with_garment_cache(
         labels_to_segment = BODY_COVERAGE_TO_FASHN_LABELS.get(body_coverage)
         labels_to_segment_indices = [FASHN_LABELS_TO_IDS[label] for label in labels_to_segment]
 
+        if pipeline.device.type == "cuda" and hasattr(torch.cuda, "reset_peak_memory_stats"):
+            try:
+                torch.cuda.reset_peak_memory_stats(pipeline.device)
+            except Exception:
+                pass
+
         person_started = time.perf_counter()
-        person_resized = pipeline.pre_resize(person_image, allow_upsampling=False)
-        person_np = np.array(person_resized)
-        person_pose = pipeline.pose_model(person_np[..., ::-1])
-        person_pose_img = draw_pose(person_pose, person_np.shape[0], person_np.shape[1], grayscale=True)
-        person_seg_pred = pipeline.hp_model.predict(person_np)
+        cached_person = preloaded_person_prep or _load_person_prep_cache(person_cache_key)
+        if cached_person is not None:
+            person_np, person_pose_img, person_seg_pred = cached_person
+            details["person_prep_cache_hit"] = True
+        else:
+            if person_image is None:
+                raise RuntimeError("person_image is required on person prep cache miss")
+            person_resized = pipeline.pre_resize(person_image, allow_upsampling=False)
+            person_np = np.array(person_resized)
+            person_pose = pipeline.pose_model(person_np[..., ::-1])
+            person_pose_raw = draw_pose(person_pose, person_np.shape[0], person_np.shape[1], grayscale=True)
+            person_pose_img = pipeline.resize_pad_fn(person_pose_raw, interpolation=cv2.INTER_NEAREST_EXACT)
+            person_seg_pred = pipeline.hp_model.predict(person_np)
+            _save_person_prep_cache(person_cache_key, person_np, person_pose_img, person_seg_pred)
+
         ca_image = create_clothing_agnostic_image(
             img_np=person_np.copy(),
             seg_pred=person_seg_pred.copy(),
@@ -404,7 +516,6 @@ def _run_inference_with_garment_cache(
             logger=pipeline.logger,
         )
         ca_image = pipeline.resize_pad_fn(ca_image, mem_padding=True)
-        person_pose_img = pipeline.resize_pad_fn(person_pose_img, interpolation=cv2.INTER_NEAREST_EXACT)
         details["person_prep_seconds"] = round(time.perf_counter() - person_started, 3)
 
         garment_started = time.perf_counter()
@@ -466,6 +577,11 @@ def _run_inference_with_garment_cache(
         )
         images = [pipeline.resize_pad_fn.unpad(img) for img in images]
         details["sampling_seconds"] = round(time.perf_counter() - sampling_started, 3)
+        if pipeline.device.type == "cuda" and hasattr(torch.cuda, "max_memory_allocated"):
+            try:
+                details["peak_vram_mb"] = round(torch.cuda.max_memory_allocated(pipeline.device) / (1024 * 1024), 1)
+            except Exception:
+                pass
 
         return PipelineOutput(images=images), details
 
@@ -503,6 +619,8 @@ def run_tryon_job(
     category: str,
     session_id: Optional[str] = None,
     public_id: Optional[str] = None,
+    model_image_hash: Optional[str] = None,
+    num_timesteps: Optional[int] = None,
 ) -> dict:
     job = get_current_job()
     job_id = job.id if job else "manual-run"
@@ -557,7 +675,17 @@ def run_tryon_job(
             timings["torch_compile_enabled"] = bool(_PIPELINE_META.get("torch_compile_enabled"))
             timings["inference_dtype"] = _PIPELINE_META.get("inference_dtype")
 
+            effective_num_timesteps = num_timesteps if num_timesteps is not None else settings.num_timesteps
+            timings["num_timesteps"] = effective_num_timesteps
             input_shape = tuple(pipeline.tryon_model.input_shape) if hasattr(pipeline, "tryon_model") else None
+            person_cache_key = _build_person_prep_cache_key(
+                person_image_url, model_image_hash, input_shape
+            )
+            preloaded_person_prep = (
+                _load_person_prep_cache(person_cache_key)
+                if settings.enable_person_prep_cache and _supports_cached_garment_inference(pipeline)
+                else None
+            )
             garment_cache_key = _build_garment_prep_cache_key(
                 garment_image_url, category, "model", input_shape
             )
@@ -574,6 +702,7 @@ def run_tryon_job(
                 garment_image_url,
                 person_path,
                 garment_path,
+                skip_person_download=preloaded_person_prep is not None,
                 skip_garment_download=preloaded_garment_prep is not None,
             )
             timings["download_total_seconds"] = round(time.perf_counter() - download_started, 3)
@@ -594,7 +723,9 @@ def run_tryon_job(
 
             _update_stage("decoding", timings=timings)
             decode_started = time.perf_counter()
-            person_image = Image.open(person_path).convert("RGB")
+            person_image = (
+                None if preloaded_person_prep is not None else Image.open(person_path).convert("RGB")
+            )
             garment_image = (
                 None if preloaded_garment_prep is not None else Image.open(garment_path).convert("RGB")
             )
@@ -608,26 +739,32 @@ def run_tryon_job(
                 garment_image=garment_image,
                 garment_url=garment_image_url,
                 category=category,
-                num_timesteps=settings.num_timesteps,
+                num_timesteps=effective_num_timesteps,
+                preloaded_person_prep=preloaded_person_prep,
+                person_cache_key=person_cache_key,
                 preloaded_garment_prep=preloaded_garment_prep,
                 garment_cache_key=garment_cache_key,
             )
             timings["inference_seconds"] = round(time.perf_counter() - inference_start, 3)
+            timings["person_prep_cache_hit"] = bool(inference_details.get("person_prep_cache_hit"))
             timings["garment_prep_cache_hit"] = bool(inference_details.get("garment_prep_cache_hit"))
             timings["person_prep_seconds"] = float(inference_details.get("person_prep_seconds", 0.0))
             timings["garment_prep_seconds"] = float(inference_details.get("garment_prep_seconds", 0.0))
             timings["sampling_seconds"] = float(inference_details.get("sampling_seconds", 0.0))
+            timings["peak_vram_mb"] = inference_details.get("peak_vram_mb")
             _LOGGER.info(
-                "[tryon-job:%s] inference=%.3fs (person_prep=%.3fs garment_prep=%.3fs sampling=%.3fs) garment_prep_hit=%s compile=%s dtype=%s steps=%s",
+                "[tryon-job:%s] inference=%.3fs (person_prep=%.3fs garment_prep=%.3fs sampling=%.3fs) person_prep_hit=%s garment_prep_hit=%s peak_vram_mb=%s compile=%s dtype=%s steps=%s",
                 job_id,
                 timings["inference_seconds"],
                 timings["person_prep_seconds"],
                 timings["garment_prep_seconds"],
                 timings["sampling_seconds"],
+                timings["person_prep_cache_hit"],
                 timings["garment_prep_cache_hit"],
+                timings["peak_vram_mb"],
                 timings["torch_compile_enabled"],
                 timings["inference_dtype"],
-                settings.num_timesteps,
+                effective_num_timesteps,
             )
 
             _update_stage("saving_output", timings=timings)

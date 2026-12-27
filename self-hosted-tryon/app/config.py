@@ -26,6 +26,9 @@ class Settings:
     garment_prep_cache_dir: Path
     garment_prep_memory_cache_size: int
     enable_garment_prep_cache: bool
+    enable_person_prep_cache: bool
+    person_prep_cache_ttl_seconds: int
+    person_prep_memory_cache_size: int
     enable_torch_compile: bool
     torch_compile_mode: str
     enable_pipeline_warmup: bool
@@ -59,12 +62,14 @@ def load_settings() -> Settings:
     garment_prep_cache_dir.mkdir(parents=True, exist_ok=True)
 
     num_timesteps = int(os.getenv("NUM_TIMESTEPS", "18"))
-    if num_timesteps < 15:
-        num_timesteps = 15
+    if num_timesteps < 8:
+        num_timesteps = 8
     elif num_timesteps > 50:
         num_timesteps = 50
 
     garment_prep_memory_cache_size = max(int(os.getenv("GARMENT_PREP_MEMORY_CACHE_SIZE", "64")), 0)
+    person_prep_memory_cache_size = max(int(os.getenv("PERSON_PREP_MEMORY_CACHE_SIZE", "64")), 0)
+    person_prep_cache_ttl_seconds = max(int(os.getenv("PERSON_PREP_CACHE_TTL_SECONDS", "1800")), 0)
 
     output_image_format = os.getenv("OUTPUT_IMAGE_FORMAT", "jpeg").strip().lower()
     if output_image_format not in {"jpeg", "jpg", "png", "webp"}:
@@ -92,6 +97,9 @@ def load_settings() -> Settings:
         garment_prep_cache_dir=garment_prep_cache_dir,
         garment_prep_memory_cache_size=garment_prep_memory_cache_size,
         enable_garment_prep_cache=_parse_bool_env("ENABLE_GARMENT_PREP_CACHE", True),
+        enable_person_prep_cache=_parse_bool_env("ENABLE_PERSON_PREP_CACHE", True),
+        person_prep_cache_ttl_seconds=person_prep_cache_ttl_seconds,
+        person_prep_memory_cache_size=person_prep_memory_cache_size,
         enable_torch_compile=_parse_bool_env("ENABLE_TORCH_COMPILE", True),
         torch_compile_mode=torch_compile_mode,
         enable_pipeline_warmup=_parse_bool_env("ENABLE_PIPELINE_WARMUP", True),

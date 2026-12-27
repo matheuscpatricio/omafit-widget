@@ -43,6 +43,9 @@ def _make_settings(tmp_path: Path, **overrides) -> config_mod.Settings:
         garment_prep_cache_dir=tmp_path / "cache" / "garment_prep",
         garment_prep_memory_cache_size=2,
         enable_garment_prep_cache=True,
+        enable_person_prep_cache=True,
+        person_prep_cache_ttl_seconds=1800,
+        person_prep_memory_cache_size=2,
         enable_torch_compile=True,
         torch_compile_mode="reduce-overhead",
         enable_pipeline_warmup=True,
@@ -181,6 +184,67 @@ class WorkerOptimizationTests(unittest.TestCase):
                 png_path = worker_mod._save_output_image(img, tmp_path)
                 self.assertEqual(png_path.suffix, ".png")
                 self.assertTrue(png_path.exists() and png_path.stat().st_size > 0)
+
+
+
+    def test_person_prep_cache_ram_only_ttl_lru_and_hash_key(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp_path = Path(td)
+            test_settings = _make_settings(
+                tmp_path,
+                person_prep_memory_cache_size=2,
+                person_prep_cache_ttl_seconds=60,
+            )
+            with patch.object(worker_mod, "settings", test_settings):
+                worker_mod._PERSON_PREP_MEMORY_CACHE.clear()
+
+                sha = "a" * 64
+                k_hash_1 = worker_mod._build_person_prep_cache_key(
+                    "https://proj.supabase.co/storage/v1/object/sign/tryon-models/a.jpg?token=sig1",
+                    sha,
+                    (576, 384),
+                )
+                k_hash_2 = worker_mod._build_person_prep_cache_key(
+                    "https://proj.supabase.co/storage/v1/object/sign/tryon-models/b.jpg?token=sig2",
+                    sha.upper(),
+                    (576, 384),
+                )
+                self.assertEqual(k_hash_1, k_hash_2)
+
+                k_url_1 = worker_mod._build_person_prep_cache_key(
+                    "https://proj.supabase.co/storage/v1/object/sign/tryon-models/p1.jpg?token=aaa",
+                    None,
+                    (576, 384),
+                )
+                k_url_2 = worker_mod._build_person_prep_cache_key(
+                    "https://proj.supabase.co/storage/v1/object/sign/tryon-models/p1.jpg?token=bbb",
+                    None,
+                    (576, 384),
+                )
+                self.assertEqual(k_url_1, k_url_2)
+
+                p_np = np.full((8, 8, 3), 5, dtype=np.uint8)
+                p_pose = np.full((8, 8, 3), 6, dtype=np.uint8)
+                p_seg = np.full((8, 8), 7, dtype=np.uint8)
+
+                worker_mod._save_person_prep_cache(k_hash_1, p_np, p_pose, p_seg, now=100.0)
+                hit = worker_mod._load_person_prep_cache(k_hash_1, now=130.0)
+                self.assertIsNotNone(hit)
+                self.assertTrue(np.array_equal(hit[0], p_np))
+
+                # Expired after TTL
+                self.assertIsNone(worker_mod._load_person_prep_cache(k_hash_1, now=161.0))
+
+                # LRU eviction with max size 2
+                worker_mod._save_person_prep_cache("k1", p_np, p_pose, p_seg, now=200.0)
+                worker_mod._save_person_prep_cache("k2", p_np, p_pose, p_seg, now=200.0)
+                worker_mod._save_person_prep_cache("k3", p_np, p_pose, p_seg, now=200.0)
+                self.assertNotIn("k1", worker_mod._PERSON_PREP_MEMORY_CACHE)
+                self.assertIn("k2", worker_mod._PERSON_PREP_MEMORY_CACHE)
+                self.assertIn("k3", worker_mod._PERSON_PREP_MEMORY_CACHE)
+
+                # Confirm nothing was written to disk for person prep cache
+                self.assertEqual(list(test_settings.garment_prep_cache_dir.glob("*")), [])
 
 
 if __name__ == "__main__":
