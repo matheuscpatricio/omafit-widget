@@ -433,10 +433,7 @@ def _run_inference_with_garment_cache(
 ) -> Tuple[Any, dict[str, Any]]:
     details: dict[str, Any] = {
         "person_prep_cache_hit": False,
-        "person_prep_cache_hit": False,
         "garment_prep_cache_hit": False,
-        "peak_vram_mb": None,
-        "num_timesteps": num_timesteps or settings.num_timesteps,
         "person_prep_seconds": 0.0,
         "garment_prep_seconds": 0.0,
         "sampling_seconds": 0.0,
