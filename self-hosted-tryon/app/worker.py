@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import os
 import shutil
 import tempfile
 import time
@@ -286,7 +287,7 @@ def _save_garment_prep_cache(
 
     _put_garment_prep_memory(cache_key, garment_img, garment_pose_img)
     disk_path = _garment_prep_disk_path(cache_key)
-    tmp_path = disk_path.with_suffix(".tmp.npz")
+    tmp_path = disk_path.with_name(f"{disk_path.stem}.{os.getpid()}.tmp.npz")
     try:
         settings.garment_prep_cache_dir.mkdir(parents=True, exist_ok=True)
         np.savez(
@@ -411,6 +412,21 @@ def _supports_cached_garment_inference(pipeline: Any) -> bool:
         "CATEGORY_TO_LABEL",
     )
     return all(hasattr(pipeline, attr) for attr in required_attrs)
+
+
+
+def _prepare_model_input_tensor(
+    img: np.ndarray,
+    *,
+    numpy_to_torch_fn: Any,
+    normalize_fn: Any,
+    device: Any,
+    dtype: Any,
+) -> Any:
+    """Convert HxW grayscale pose maps to (1,1,H,W) and HxWx3 RGB images to (1,3,H,W)."""
+    t = numpy_to_torch_fn(img).repeat(1, 1, 1, 1)
+    t = normalize_fn(t)
+    return t.to(device=device, dtype=dtype)
 
 
 def _run_inference_with_garment_cache(
@@ -553,9 +569,13 @@ def _run_inference_with_garment_cache(
         details["garment_prep_seconds"] = round(time.perf_counter() - garment_started, 3)
 
         def _prepare_tensor(img: np.ndarray) -> torch.Tensor:
-            t = numpy_to_torch(img).repeat(1, 1, 1, 1)
-            t = normalize_uint8_to_neg1_1(t)
-            return t.to(device=pipeline.device, dtype=pipeline.inference_dtype)
+            return _prepare_model_input_tensor(
+                img,
+                numpy_to_torch_fn=numpy_to_torch,
+                normalize_fn=normalize_uint8_to_neg1_1,
+                device=pipeline.device,
+                dtype=pipeline.inference_dtype,
+            )
 
         ca_tensor = _prepare_tensor(ca_image)
         garment_tensor = _prepare_tensor(garment_image_processed)

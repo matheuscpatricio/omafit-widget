@@ -31,6 +31,7 @@ def _make_settings(tmp_path: Path, **overrides) -> config_mod.Settings:
     defaults = dict(
         auth_token="test-token",
         num_timesteps=15,
+        worker_concurrency=2,
         redis_url="redis://localhost:6379/0",
         queue_name="tryon",
         host="0.0.0.0",
@@ -255,6 +256,54 @@ class WorkerOptimizationTests(unittest.TestCase):
             cfg_mod = importlib.import_module(loaded)
             s = cfg_mod.load_settings()
             self.assertFalse(s.enable_torch_compile)
+
+
+
+    def test_prepare_model_input_tensor_handles_2d_pose_and_3d_rgb(self):
+        class FakeTensor:
+            def __init__(self, arr: np.ndarray):
+                self.arr = arr
+                self.device = None
+                self.dtype = None
+
+            def repeat(self, *dims):
+                arr = self.arr
+                while arr.ndim < len(dims):
+                    arr = np.expand_dims(arr, axis=0)
+                return FakeTensor(np.tile(arr, dims))
+
+            def to(self, *, device=None, dtype=None):
+                self.device = device
+                self.dtype = dtype
+                return self
+
+        def fake_numpy_to_torch(img: np.ndarray) -> FakeTensor:
+            if img.ndim == 3:
+                return FakeTensor(np.transpose(img, (2, 0, 1)))
+            return FakeTensor(img)
+
+        pose_2d = np.zeros((16, 12), dtype=np.uint8)
+        rgb_3d = np.zeros((16, 12, 3), dtype=np.uint8)
+
+        pose_t = worker_mod._prepare_model_input_tensor(
+            pose_2d,
+            numpy_to_torch_fn=fake_numpy_to_torch,
+            normalize_fn=lambda t: t,
+            device="cuda",
+            dtype="bfloat16",
+        )
+        rgb_t = worker_mod._prepare_model_input_tensor(
+            rgb_3d,
+            numpy_to_torch_fn=fake_numpy_to_torch,
+            normalize_fn=lambda t: t,
+            device="cuda",
+            dtype="bfloat16",
+        )
+
+        self.assertEqual(pose_t.arr.shape, (1, 1, 16, 12))
+        self.assertEqual(rgb_t.arr.shape, (1, 3, 16, 12))
+        self.assertEqual(pose_t.device, "cuda")
+        self.assertEqual(pose_t.dtype, "bfloat16")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ def _parse_bool_env(name: str, default: bool) -> bool:
 class Settings:
     auth_token: str
     num_timesteps: int
+    worker_concurrency: int
     redis_url: str
     queue_name: str
     host: str
@@ -85,6 +86,7 @@ def load_settings() -> Settings:
     return Settings(
         auth_token=os.getenv("FASHN_TRYON_AUTH_TOKEN", ""),
         num_timesteps=num_timesteps,
+        worker_concurrency=max(1, min(4, int(os.getenv("WORKER_CONCURRENCY", "2")))),
         redis_url=os.getenv("REDIS_URL", "redis://localhost:6379/0"),
         queue_name=os.getenv("RQ_QUEUE_NAME", "tryon"),
         host=os.getenv("HOST", "0.0.0.0"),
