@@ -199,7 +199,14 @@ class WorkerOptimizationTests(unittest.TestCase):
             with patch.object(worker_mod, "settings", test_settings):
                 worker_mod._PERSON_PREP_MEMORY_CACHE.clear()
 
-                sha = "a" * 64
+                person_a = tmp_path / "person-a.jpg"
+                person_b = tmp_path / "person-b.jpg"
+                person_a.write_bytes(b"same-person-bytes")
+                person_b.write_bytes(b"same-person-bytes")
+                sha = worker_mod._file_sha256(person_a)
+                self.assertEqual(sha, worker_mod._file_sha256(person_b))
+                self.assertNotEqual(sha, "a" * 64)
+
                 k_hash_1 = worker_mod._build_person_prep_cache_key(
                     "https://proj.supabase.co/storage/v1/object/sign/tryon-models/a.jpg?token=sig1",
                     sha,
@@ -211,6 +218,15 @@ class WorkerOptimizationTests(unittest.TestCase):
                     (576, 384),
                 )
                 self.assertEqual(k_hash_1, k_hash_2)
+
+                other = tmp_path / "person-other.jpg"
+                other.write_bytes(b"different-person-bytes")
+                k_other = worker_mod._build_person_prep_cache_key(
+                    "https://proj.supabase.co/storage/v1/object/sign/tryon-models/a.jpg?token=sig1",
+                    worker_mod._file_sha256(other),
+                    (576, 384),
+                )
+                self.assertNotEqual(k_hash_1, k_other)
 
                 k_url_1 = worker_mod._build_person_prep_cache_key(
                     "https://proj.supabase.co/storage/v1/object/sign/tryon-models/p1.jpg?token=aaa",

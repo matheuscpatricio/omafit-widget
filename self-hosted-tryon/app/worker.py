@@ -47,6 +47,14 @@ def _canonicalize_person_url(url: str) -> str:
     return raw.split("?", 1)[0].split("#", 1)[0]
 
 
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _build_person_prep_cache_key(
     person_url: str,
     model_image_hash: Optional[str],
@@ -699,14 +707,6 @@ def run_tryon_job(
             effective_num_timesteps = num_timesteps if num_timesteps is not None else settings.num_timesteps
             timings["num_timesteps"] = effective_num_timesteps
             input_shape = tuple(pipeline.tryon_model.input_shape) if hasattr(pipeline, "tryon_model") else None
-            person_cache_key = _build_person_prep_cache_key(
-                person_image_url, model_image_hash, input_shape
-            )
-            preloaded_person_prep = (
-                _load_person_prep_cache(person_cache_key)
-                if settings.enable_person_prep_cache and _supports_cached_garment_inference(pipeline)
-                else None
-            )
             garment_cache_key = _build_garment_prep_cache_key(
                 garment_image_url, category, "model", input_shape
             )
@@ -723,8 +723,18 @@ def run_tryon_job(
                 garment_image_url,
                 person_path,
                 garment_path,
-                skip_person_download=preloaded_person_prep is not None,
+                skip_person_download=False,
                 skip_garment_download=preloaded_garment_prep is not None,
+            )
+            # Cache identity comes from the downloaded bytes, never from a client-supplied hash.
+            person_content_hash = _file_sha256(person_path)
+            person_cache_key = _build_person_prep_cache_key(
+                person_image_url, person_content_hash, input_shape
+            )
+            preloaded_person_prep = (
+                _load_person_prep_cache(person_cache_key)
+                if settings.enable_person_prep_cache and _supports_cached_garment_inference(pipeline)
+                else None
             )
             timings["download_total_seconds"] = round(time.perf_counter() - download_started, 3)
             timings["download_person_seconds"] = download_results.get("person", {}).get("seconds", 0.0)
