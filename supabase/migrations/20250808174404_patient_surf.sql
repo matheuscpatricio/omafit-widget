@@ -51,14 +51,6 @@ CREATE TRIGGER update_api_config_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at_column();
 
--- Insert the global Fashn.AI API key for all users to use
--- This will be the fallback if users don't have their own key
-INSERT INTO api_config (user_id, key_name, key_value)
-SELECT 
-  id as user_id,
-  'fashn_api_key' as key_name,
-  'fa-O8WJBJc627lc-by8JIzhHW3tkJhDVZWySc3Mp' as key_value
-FROM auth.users
-ON CONFLICT (user_id, key_name) DO UPDATE SET
-  key_value = EXCLUDED.key_value,
-  updated_at = now();
+-- Vendor API keys must not be stored in migrations.
+-- Configure provider credentials through environment secrets instead.
+-- A later migration clears any previously seeded vendor key rows.
