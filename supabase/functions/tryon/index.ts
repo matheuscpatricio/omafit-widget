@@ -202,10 +202,6 @@ Deno.serve(async (req: Request) => {
       throw new Error('public_id is required. Please generate a valid widget code from your Omafit dashboard.');
     }
 
-    const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-                     req.headers.get('x-real-ip') ||
-                     'unknown';
-
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
@@ -491,7 +487,7 @@ Deno.serve(async (req: Request) => {
     // Preparar dados da sessão com shop_name se disponível
     const sessionData: any = {
       product_id,
-      customer_email: clientIp,
+      customer_email: '',
       model_image,
       user_id: effectiveUserId,
       fashn_status: 'processing',

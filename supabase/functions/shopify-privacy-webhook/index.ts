@@ -72,6 +72,43 @@ Deno.serve(async (req: Request) => {
   );
 
   if (topic === "shop/redact") {
+    const { data: analyticsRows, error: analyticsLookupError } = await supabase
+      .from("session_analytics")
+      .select("tryon_session_id")
+      .eq("shop_domain", shopDomain);
+    if (analyticsLookupError) {
+      console.error("[shopify-privacy-webhook] shop analytics lookup failed");
+      return new Response("Delete failed", { status: 500 });
+    }
+
+    const sessionIds = Array.from(
+      new Set(
+        (analyticsRows || [])
+          .map((row) => String(row.tryon_session_id || "").trim())
+          .filter(Boolean),
+      ),
+    );
+
+    if (sessionIds.length > 0) {
+      const { error: sessionByIdError } = await supabase
+        .from("tryon_sessions")
+        .update({ model_image: "", result_image: null, customer_email: "" })
+        .in("id", sessionIds);
+      if (sessionByIdError) {
+        console.error("[shopify-privacy-webhook] shop session redact by analytics failed");
+        return new Response("Delete failed", { status: 500 });
+      }
+    }
+
+    const { error: sessionByNameError } = await supabase
+      .from("tryon_sessions")
+      .update({ model_image: "", result_image: null, customer_email: "" })
+      .eq("shop_name", shopDomain);
+    if (sessionByNameError) {
+      console.error("[shopify-privacy-webhook] shop session redact by name failed");
+      return new Response("Delete failed", { status: 500 });
+    }
+
     const { error: analyticsError } = await supabase
       .from("session_analytics")
       .delete()
@@ -80,11 +117,6 @@ Deno.serve(async (req: Request) => {
       console.error("[shopify-privacy-webhook] shop analytics delete failed");
       return new Response("Delete failed", { status: 500 });
     }
-
-    await supabase
-      .from("tryon_sessions")
-      .update({ model_image: "", result_image: null, customer_email: "" })
-      .eq("shop_name", shopDomain);
 
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
