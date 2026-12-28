@@ -93,8 +93,8 @@ class _FakeWorker:
 
 
 class _FakePayload:
-    person_image_url = "https://example.com/person.jpg"
-    garment_image_url = "https://example.com/garment.jpg"
+    person_image_url = "https://cdn.shopify.com/person.jpg"
+    garment_image_url = "https://cdn.shopify.com/garment.jpg"
     category = "tops"
     session_id = "sess_1"
     public_id = "pub_1"
@@ -128,6 +128,16 @@ class SubmitJobWorkerReadinessTests(unittest.TestCase):
                 app_main.submit_job(_FakePayload(), queue=queue)
 
         self.assertEqual(ctx.exception.status_code, 503)
+        queue.enqueue.assert_not_called()
+
+    def test_submit_job_rejects_disallowed_image_url(self):
+        queue = MagicMock()
+        payload = _FakePayload()
+        payload.person_image_url = "https://evil.example/person.jpg"
+        with patch.object(app_main.Worker, "all", return_value=[_FakeWorker("idle")]):
+            with self.assertRaises(HTTPException) as ctx:
+                app_main.submit_job(payload, queue=queue)
+        self.assertEqual(ctx.exception.status_code, 400)
         queue.enqueue.assert_not_called()
 
     def test_submit_job_enqueues_when_active_worker_is_listening(self):
