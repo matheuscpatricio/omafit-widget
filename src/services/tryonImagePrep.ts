@@ -110,18 +110,7 @@ export async function uploadTryOnModelImage(
     return uploadMetadata.signedUrl;
   }
 
-  const bucket = uploadMetadata.bucket || 'tryon-images';
-  const { data: signedRead, error: signError } = await supabase.storage
-    .from(bucket)
-    .createSignedUrl(uploadPath, 7200);
-
-  if (signError || !signedRead?.signedUrl) {
-    throw new Error(
-      signError?.message || 'Failed to create signed read URL for model image',
-    );
-  }
-
-  return signedRead.signedUrl;
+  throw new Error('Failed to create signed read URL for model image');
 }
 
 export async function optimizeTryOnImage(file: File): Promise<{ blob: Blob; previewUrl: string; width: number; height: number }> {
