@@ -9,6 +9,10 @@ ALLOWED_HOST_SUFFIXES = (
     ".myvtex.com",
     ".vtexassets.com",
     ".vteximg.com.br",
+    ".mitiendanube.com",
+    ".tiendanube.com",
+    ".lojavirtualnuvem.com.br",
+    ".nuvemshop.com.br",
 )
 
 
