@@ -456,6 +456,7 @@ export function TryOnWidget({
   /** Após «Continuar sem foto»: quando `loadSizeChart` terminar, calcular tamanho e ir para `result`. */
   const formOnlySizingAfterChartRef = useRef(false);
   const skipFormOnlySizingPayloadRef = useRef<SizeCalculatorData | null>(null);
+  const [formOnlySizingRequestSeq, setFormOnlySizingRequestSeq] = useState(0);
 
   // Armazenar medidas do modelo corporal final para envio ao GPT
   const [finalBodyMeasurements, setFinalBodyMeasurements] = useState<{
@@ -2608,6 +2609,7 @@ export function TryOnWidget({
     setError('');
     setLoading(false);
     setSizeData(cleanData);
+    setFormOnlySizingRequestSeq((n) => n + 1);
   };
 
   const {
@@ -2867,6 +2869,7 @@ export function TryOnWidget({
     loadSizeChart();
   }, [
     sizeData?.gender,
+    formOnlySizingRequestSeq,
     effectiveShopDomain,
     collectionId,
     collectionHandle,
@@ -3994,6 +3997,14 @@ const handleSubmit = async (
     const h = String(handle || '').trim();
     if (!h) return;
 
+    if (options?.autoSubmitTryOn && !modelImage && !chainTryOnOutputUrlRef.current?.trim()) {
+      setChatMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: t('tryOnNeedsPhoto'), timestamp: Date.now() },
+      ]);
+      return;
+    }
+
     suppressCartGptNudgeRef.current = true;
     gptAssistSeqRef.current += 1;
     if (initialGptScheduleRef.current) {
@@ -5082,6 +5093,9 @@ const handleSubmit = async (
         setStep('info');
         break;
       case 'photo':
+        formOnlySizingAfterChartRef.current = false;
+        skipFormOnlySizingPayloadRef.current = null;
+        setError('');
         setStep('calculator');
         break;
       default:
@@ -6187,7 +6201,8 @@ const handleSubmit = async (
             transition={tryonFadeUp.transition}
           >
           <SizeCalculator
-            key={`calculator-${step}-${chartGenderScope}`}
+            key={`calculator-${chartGenderScope}`}
+            initialData={sizeData}
             heroFooterCTAs={isHeroLayout}
             onComplete={(data) => {
               console.log('🎯 SizeCalculator onComplete - Dados recebidos:', data);
