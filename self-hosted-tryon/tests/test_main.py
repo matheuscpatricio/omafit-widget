@@ -34,9 +34,14 @@ def _install_stub_modules():
         fastapi.HTTPException = HTTPException
         sys.modules["fastapi"] = fastapi
 
-        staticfiles = types.ModuleType("fastapi.staticfiles")
-        staticfiles.StaticFiles = MagicMock()
-        sys.modules["fastapi.staticfiles"] = staticfiles
+        responses = types.ModuleType("fastapi.responses")
+
+        class FileResponse:
+            def __init__(self, path):
+                self.path = path
+
+        responses.FileResponse = FileResponse
+        sys.modules["fastapi.responses"] = responses
 
     if "redis" not in sys.modules:
         redis_mod = types.ModuleType("redis")
@@ -152,8 +157,38 @@ class SubmitJobWorkerReadinessTests(unittest.TestCase):
             res = app_main.healthcheck()
 
         self.assertTrue(res["ok"])
-        self.assertEqual(res["active_workers"], 1)
         self.assertTrue(res["worker_ready"])
+        self.assertNotIn("outputs_dir", res)
+        self.assertNotIn("weights_dir", res)
+
+
+class AuthAndOutputTests(unittest.TestCase):
+    def test_require_auth_rejects_missing_token_configuration(self):
+        fake_settings = MagicMock()
+        fake_settings.auth_token = ""
+        with patch.object(app_main, "settings", fake_settings):
+            with self.assertRaises(HTTPException) as ctx:
+                app_main.require_auth(authorization=None)
+        self.assertEqual(ctx.exception.status_code, 503)
+
+    def test_require_auth_rejects_wrong_bearer_token(self):
+        fake_settings = MagicMock()
+        fake_settings.auth_token = "expected-token"
+        with patch.object(app_main, "settings", fake_settings):
+            with self.assertRaises(HTTPException) as ctx:
+                app_main.require_auth(authorization="Bearer other-token")
+        self.assertEqual(ctx.exception.status_code, 401)
+
+    def test_require_auth_accepts_matching_bearer_token(self):
+        fake_settings = MagicMock()
+        fake_settings.auth_token = "expected-token"
+        with patch.object(app_main, "settings", fake_settings):
+            app_main.require_auth(authorization="Bearer expected-token")
+
+    def test_safe_output_path_rejects_parent_segments(self):
+        with self.assertRaises(HTTPException) as ctx:
+            app_main._safe_output_path("../secret.txt")
+        self.assertEqual(ctx.exception.status_code, 404)
 
 
 if __name__ == "__main__":

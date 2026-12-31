@@ -1,7 +1,9 @@
+import hmac
+from pathlib import Path
 from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from redis import Redis
 from rq import Queue, Worker
 from rq.job import Job
@@ -11,7 +13,6 @@ from .schemas import JobStatusResponse, SubmitJobRequest, SubmitJobResponse
 from .worker import run_tryon_job
 
 app = FastAPI(title="Omafit Self-Hosted Try-On", version="1.1.0")
-app.mount("/outputs", StaticFiles(directory=str(settings.outputs_dir)), name="outputs")
 
 
 def get_redis() -> Redis:
@@ -34,9 +35,10 @@ def count_active_workers(queue: Queue) -> int:
 
 def require_auth(authorization: Optional[str] = Header(default=None)) -> None:
     if not settings.auth_token:
-        return
+        raise HTTPException(status_code=503, detail="Auth token is not configured")
     expected = f"Bearer {settings.auth_token}"
-    if authorization != expected:
+    provided = authorization or ""
+    if len(provided) != len(expected) or not hmac.compare_digest(provided, expected):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
@@ -50,20 +52,24 @@ def healthcheck() -> dict:
 
     return {
         "ok": True,
-        "queue": settings.queue_name,
-        "active_workers": active_workers,
         "worker_ready": bool(active_workers and active_workers > 0),
-        "output_storage_backend": settings.output_storage_backend,
-        "outputs_dir": str(settings.outputs_dir),
-        "weights_dir": str(settings.weights_dir),
-        "num_timesteps": settings.num_timesteps,
-        "enable_torch_compile": settings.enable_torch_compile,
-        "torch_compile_mode": settings.torch_compile_mode,
-        "enable_garment_prep_cache": settings.enable_garment_prep_cache,
-        "enable_person_prep_cache": settings.enable_person_prep_cache,
-        "person_prep_cache_ttl_seconds": settings.person_prep_cache_ttl_seconds,
-        "output_image_format": settings.output_image_format,
     }
+
+
+def _safe_output_path(file_name: str) -> Path:
+    cleaned = Path(file_name).name
+    if not cleaned or cleaned != file_name or cleaned in {".", ".."}:
+        raise HTTPException(status_code=404, detail="Not found")
+    outputs_dir = settings.outputs_dir.resolve()
+    path = (outputs_dir / cleaned).resolve()
+    if path.parent != outputs_dir or not path.is_file():
+        raise HTTPException(status_code=404, detail="Not found")
+    return path
+
+
+@app.get("/outputs/{file_name}", dependencies=[Depends(require_auth)])
+def get_output(file_name: str) -> FileResponse:
+    return FileResponse(_safe_output_path(file_name))
 
 
 @app.post("/jobs", response_model=SubmitJobResponse, dependencies=[Depends(require_auth)])
