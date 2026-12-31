@@ -409,6 +409,12 @@ export function TryOnWidget({
   const tryOnSubmitMetaRef = useRef<{ productName: string } | null>(null);
   /** Tamanho algorítmico enviado ao /tryon (payload.user_measurements.recommended_size) — fonte única para o 1.º validate-size no chat. */
   const tryOnAlgorithmSizeRef = useRef<string | null>(null);
+  /**
+   * Tamanho realmente calculado pelo recomendador (ou vindo do formulário) para decisão de carrinho.
+   * O tamanho provisório/padrão (ex.: fallback "M") nunca entra aqui: sem recomendação real,
+   * o cliente escolhe o tamanho antes de ir ao carrinho.
+   */
+  const realCartRecommendationSizeRef = useRef<string | null>(null);
   /** Último output do try-on — foto da «pessoa» no próximo experimento encadeado (2.º, 3.º…). */
   const chainTryOnOutputUrlRef = useRef<string | null>(null);
   /** Variantes por produto após cada try-on concluído (bundle no botão de carrinho). */
@@ -2673,6 +2679,7 @@ export function TryOnWidget({
         if (!payload?.gender) return;
         const sizeResult = chartRows.length > 0 ? calculateRecommendedSize(payload, chartRows) : null;
         const size = sizeResult?.size ?? 'M';
+        realCartRecommendationSizeRef.current = sizeResult?.size ? String(sizeResult.size).trim() || null : null;
         tryOnAlgorithmSizeRef.current = size;
         setRecommendedSize(size);
         setCalculatedSize(size);
@@ -3257,13 +3264,21 @@ const handleSubmit = async (
       });
     }
 
+    const provisionalCalculatedSize =
+      sizeChart.length > 0 ? calculateRecommendedSize(measurementsForProvisionalCalc as any, sizeChart)?.size : null;
     const provisionalSize =
       recommendedSize ||
       calculatedSize ||
-      (sizeChart.length > 0 ? calculateRecommendedSize(measurementsForProvisionalCalc as any, sizeChart)?.size : null) ||
+      provisionalCalculatedSize ||
       'M';
 
     tryOnAlgorithmSizeRef.current = String(provisionalSize || 'M').trim() || 'M';
+    {
+      // Só conta como recomendação se o recomendador calculou um tamanho (nunca o fallback "M").
+      realCartRecommendationSizeRef.current = provisionalCalculatedSize
+        ? String(provisionalCalculatedSize).trim() || null
+        : realCartRecommendationSizeRef.current;
+    }
 
     if (!recommendedSize && !calculatedSize && provisionalSize) {
       setRecommendedSize(provisionalSize);
@@ -3531,6 +3546,8 @@ const handleSubmit = async (
         if (sizeResult) {
           tryOnAlgorithmSizeRef.current =
             String(sizeResult.size || '').trim() || tryOnAlgorithmSizeRef.current;
+          realCartRecommendationSizeRef.current =
+            String(sizeResult.size || '').trim() || realCartRecommendationSizeRef.current;
           setRecommendedSize(sizeResult.size);
           setCalculatedSize(sizeResult.size);
           console.log('✅ TAMANHO CALCULADO COM SUCESSO:', sizeResult.size);
@@ -3685,15 +3702,10 @@ const handleSubmit = async (
 
             chainTryOnOutputUrlRef.current = String(imageUrl || '').trim() || chainTryOnOutputUrlRef.current;
 
-            const algoSize =
-              String(
-                tryOnAlgorithmSizeRef.current ||
-                  calculatedSizeRef.current ||
-                  recommendedSizeRef.current ||
-                  'M',
-              ).trim() || 'M';
+            // Linha guardada só com recomendação real; sem ela, o produto não entra no carrinho por aqui.
+            const algoSize = String(realCartRecommendationSizeRef.current || '').trim();
 
-            if (jobCtx) {
+            if (jobCtx && algoSize) {
               const vid = resolveWidgetCartVariantId({
                 catalog: jobCtx.catalogSnapshot,
                 selectedVariantOptions: jobCtx.selectedVariantOptionsSnapshot,
@@ -3929,6 +3941,7 @@ const handleSubmit = async (
     anchorPdpGarmentDisplayRef.current = null;
     tryOnSubmitMetaRef.current = null;
     tryOnAlgorithmSizeRef.current = null;
+    realCartRecommendationSizeRef.current = null;
     chainTryOnOutputUrlRef.current = null;
     tryOnCartLinesByProductRef.current = {};
     pendingTryOnPollingContextRef.current = null;
@@ -4184,7 +4197,7 @@ const handleSubmit = async (
 
       // Mesma regra do botão principal: sem recomendação única (ou tamanho recomendado
       // indisponível), o cliente escolhe o tamanho antes de ir ao carrinho.
-      const hostedRecommendedSize = String(calculatedSize || recommendedSize || '').trim();
+      const hostedRecommendedSize = String(realCartRecommendationSizeRef.current || '').trim();
       const sizeDecision = decideCartSize({
         catalog,
         selectedVariantOptions: {},
@@ -4914,8 +4927,8 @@ const handleSubmit = async (
       catalog: productCatalog,
       selectedVariantOptions,
       selectedVariantId,
-      recommendationMode: (calculatedSize || recommendedSize ? 'single' : null),
-      recommendedSize: (calculatedSize || recommendedSize || null),
+      recommendationMode: (realCartRecommendationSizeRef.current ? 'single' : null),
+      recommendedSize: (realCartRecommendationSizeRef.current || null),
       alternateSize: null,
       shopperSelectedSize: shopperChosenSize,
     });
