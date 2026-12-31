@@ -126,6 +126,7 @@ import {
   resolveWidgetCartVariantId,
   safeDecodeUriComponent,
 } from '../services/tryonProductContext';
+import { decideCartSize, cartSizeChoiceCopy, type SizeChoice } from '../utils/cartSizeChoice';
 export function TryOnWidget({
   garmentImage,
   productId = 'unknown',
@@ -353,6 +354,9 @@ export function TryOnWidget({
   const [interactionCount, setInteractionCount] = useState(0);
   const [selectedColorHex, setSelectedColorHex] = useState<string>(primaryColor);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
+  /** Escolha de tamanho pendente quando não há recomendação única. */
+  const [pendingSizeChoice, setPendingSizeChoice] = useState<{ choices: SizeChoice[]; suggested: string[]; suggestedHandle?: string; suggestedOptions?: { stylistImpressionId?: string; stylistAnchorHandle?: string } } | null>(null);
+  const shopperChosenSizeRef = useRef<string | null>(null);
   const [addToCartFeedback, setAddToCartFeedback] = useState('');
   const [productCatalog, setProductCatalog] = useState<ProductCatalog>(() => normalizeProductCatalog(initialProductCatalog));
   const [selectedVariantId, setSelectedVariantId] = useState<string>(() => normalizeOptionValue(initialSelectedVariantId));
@@ -405,6 +409,12 @@ export function TryOnWidget({
   const tryOnSubmitMetaRef = useRef<{ productName: string } | null>(null);
   /** Tamanho algorítmico enviado ao /tryon (payload.user_measurements.recommended_size) — fonte única para o 1.º validate-size no chat. */
   const tryOnAlgorithmSizeRef = useRef<string | null>(null);
+  /**
+   * Tamanho realmente calculado pelo recomendador (ou vindo do formulário) para decisão de carrinho.
+   * O tamanho provisório/padrão (ex.: fallback "M") nunca entra aqui: sem recomendação real,
+   * o cliente escolhe o tamanho antes de ir ao carrinho.
+   */
+  const realCartRecommendationSizeRef = useRef<string | null>(null);
   /** Último output do try-on — foto da «pessoa» no próximo experimento encadeado (2.º, 3.º…). */
   const chainTryOnOutputUrlRef = useRef<string | null>(null);
   /** Variantes por produto após cada try-on concluído (bundle no botão de carrinho). */
@@ -2669,6 +2679,7 @@ export function TryOnWidget({
         if (!payload?.gender) return;
         const sizeResult = chartRows.length > 0 ? calculateRecommendedSize(payload, chartRows) : null;
         const size = sizeResult?.size ?? 'M';
+        realCartRecommendationSizeRef.current = sizeResult?.size ? String(sizeResult.size).trim() || null : null;
         tryOnAlgorithmSizeRef.current = size;
         setRecommendedSize(size);
         setCalculatedSize(size);
@@ -3253,13 +3264,21 @@ const handleSubmit = async (
       });
     }
 
+    const provisionalCalculatedSize =
+      sizeChart.length > 0 ? calculateRecommendedSize(measurementsForProvisionalCalc as any, sizeChart)?.size : null;
     const provisionalSize =
       recommendedSize ||
       calculatedSize ||
-      (sizeChart.length > 0 ? calculateRecommendedSize(measurementsForProvisionalCalc as any, sizeChart)?.size : null) ||
+      provisionalCalculatedSize ||
       'M';
 
     tryOnAlgorithmSizeRef.current = String(provisionalSize || 'M').trim() || 'M';
+    {
+      // Só conta como recomendação se o recomendador calculou um tamanho (nunca o fallback "M").
+      realCartRecommendationSizeRef.current = provisionalCalculatedSize
+        ? String(provisionalCalculatedSize).trim() || null
+        : realCartRecommendationSizeRef.current;
+    }
 
     if (!recommendedSize && !calculatedSize && provisionalSize) {
       setRecommendedSize(provisionalSize);
@@ -3527,6 +3546,8 @@ const handleSubmit = async (
         if (sizeResult) {
           tryOnAlgorithmSizeRef.current =
             String(sizeResult.size || '').trim() || tryOnAlgorithmSizeRef.current;
+          realCartRecommendationSizeRef.current =
+            String(sizeResult.size || '').trim() || realCartRecommendationSizeRef.current;
           setRecommendedSize(sizeResult.size);
           setCalculatedSize(sizeResult.size);
           console.log('✅ TAMANHO CALCULADO COM SUCESSO:', sizeResult.size);
@@ -3681,15 +3702,10 @@ const handleSubmit = async (
 
             chainTryOnOutputUrlRef.current = String(imageUrl || '').trim() || chainTryOnOutputUrlRef.current;
 
-            const algoSize =
-              String(
-                tryOnAlgorithmSizeRef.current ||
-                  calculatedSizeRef.current ||
-                  recommendedSizeRef.current ||
-                  'M',
-              ).trim() || 'M';
+            // Linha guardada só com recomendação real; sem ela, o produto não entra no carrinho por aqui.
+            const algoSize = String(realCartRecommendationSizeRef.current || '').trim();
 
-            if (jobCtx) {
+            if (jobCtx && algoSize) {
               const vid = resolveWidgetCartVariantId({
                 catalog: jobCtx.catalogSnapshot,
                 selectedVariantOptions: jobCtx.selectedVariantOptionsSnapshot,
@@ -3925,6 +3941,7 @@ const handleSubmit = async (
     anchorPdpGarmentDisplayRef.current = null;
     tryOnSubmitMetaRef.current = null;
     tryOnAlgorithmSizeRef.current = null;
+    realCartRecommendationSizeRef.current = null;
     chainTryOnOutputUrlRef.current = null;
     tryOnCartLinesByProductRef.current = {};
     pendingTryOnPollingContextRef.current = null;
@@ -4110,6 +4127,7 @@ const handleSubmit = async (
       stylistImpressionId?: string;
       stylistAnchorHandle?: string;
     },
+    shopperSize?: string,
   ) => {
     if (!stylistEnabled) return;
     const { baseUrl: base, secret, isReady } = getOmafitCatalogRuntimeConfig();
@@ -4174,47 +4192,51 @@ const handleSubmit = async (
       }
 
       const catalog = normalizeProductCatalog(product.catalog);
-      const firstAvailable =
-        product.catalog.variants.find((v: { available?: boolean }) => v && v.available) ||
-        product.catalog.variants[0];
-      const variantOptions = firstAvailable
-        ? normalizeSelectedVariantOptions(firstAvailable.selectedOptions)
-        : {};
       const mainImg =
         (product.images?.length ? product.images[0] : product.image_url) || product.image_url || '';
 
-      const algoSize =
-        String(tryOnAlgorithmSizeRef.current || calculatedSize || recommendedSize || 'M').trim() ||
-        'M';
-      const variantId = resolveWidgetCartVariantId({
+      // Mesma regra do botão principal: sem recomendação única (ou tamanho recomendado
+      // indisponível), o cliente escolhe o tamanho antes de ir ao carrinho.
+      const hostedRecommendedSize = String(realCartRecommendationSizeRef.current || '').trim();
+      const sizeDecision = decideCartSize({
         catalog,
-        selectedVariantOptions: variantOptions,
-        selectedVariantId: firstAvailable ? String(firstAvailable.id) : '',
-        selectedProductImage: safeDecodeUriComponent(mainImg),
-        selectedColorHex: selectedColorHex,
-        algorithmSize: algoSize,
+        selectedVariantOptions: {},
+        recommendationMode: hostedRecommendedSize ? 'single' : null,
+        recommendedSize: hostedRecommendedSize || null,
+        alternateSize: null,
+        shopperSelectedSize: shopperSize || null,
       });
 
+      if (sizeDecision.action === 'choose') {
+        setPendingSizeChoice({
+          choices: sizeDecision.choices,
+          suggested: sizeDecision.suggested,
+          suggestedHandle: h,
+          suggestedOptions: options,
+        });
+        setIsAddingToCart(false);
+        setAddToCartFeedback('');
+        return;
+      }
+      setPendingSizeChoice(null);
+
       const requestId = `cart_suggested_${sessionId}_${Date.now()}`;
+      const recommendedCartSize = normalizeOptionValue(sizeDecision.size || '');
       const sizeOptionName =
-        Object.keys(variantOptions).find((optionName) => detectOptionKind(optionName) === 'size') ||
-        'Tamanho';
-      const selectedOptions = { ...variantOptions };
-      const baseRecommendedSize = normalizeOptionValue(algoSize);
-      const recommendedToken = normalizeSizeToken(baseRecommendedSize);
-      const catalogSizes = catalog.sizes || [];
-      const matchedCatalogSize =
-        catalogSizes.find((sizeLabel) => normalizeSizeToken(sizeLabel) === recommendedToken) ||
-        catalogSizes.find(
-          (sizeLabel) =>
-            normalizeSizeToken(sizeLabel).includes(recommendedToken) ||
-            recommendedToken.includes(normalizeSizeToken(sizeLabel)),
-        ) ||
-        '';
-      const recommendedCartSize = normalizeOptionValue(matchedCatalogSize || baseRecommendedSize);
+        (catalog.variants || [])
+          .flatMap((v) => Object.keys((v && v.selectedOptions) || {}))
+          .find((optionName) => detectOptionKind(optionName) === 'size') || 'Tamanho';
+      const selectedOptions: Record<string, string> = {};
       if (recommendedCartSize) {
         selectedOptions[sizeOptionName] = recommendedCartSize;
       }
+      // Só usa uma variante do produto sugerido quando ele não tem tamanhos.
+      const noSizeVariant =
+        sizeDecision.source === 'no_size_option'
+          ? (catalog.variants.find((v) => v && v.available !== false) || catalog.variants[0])
+          : null;
+      const variantId =
+        sizeDecision.variantId || (noSizeVariant && noSizeVariant.id != null ? String(noSizeVariant.id) : null);
 
       const cartPayload = {
         type: 'omafit-add-to-cart-request',
@@ -4233,6 +4255,8 @@ const handleSubmit = async (
           variant_option_name: sizeOptionName,
           selected_options: selectedOptions,
           selected_variant_id: variantId,
+          size_confirmed: sizeDecision.source !== 'no_size_option',
+          size_source: sizeDecision.source,
         },
         quantity: 1,
         shop_domain: effectiveShopDomain,
@@ -4245,6 +4269,7 @@ const handleSubmit = async (
           suggested_handle: h,
           stylist_impression_id: meta?.impressionId || null,
           stylist_anchor_handle: meta?.anchorHandle || null,
+          size_source: sizeDecision.source,
         },
       };
 
@@ -4891,22 +4916,39 @@ const handleSubmit = async (
     }
   };
 
-  const handleAddToCart = () => {
+  const handleAddToCart = (shopperSize?: string) => {
     if (isAddingToCart) return;
+    if (typeof shopperSize === 'string' && shopperSize.trim()) {
+      shopperChosenSizeRef.current = shopperSize.trim();
+    }
+    const shopperChosenSize = shopperChosenSizeRef.current;
+
+    const sizeDecision = decideCartSize({
+      catalog: productCatalog,
+      selectedVariantOptions,
+      selectedVariantId,
+      recommendationMode: (realCartRecommendationSizeRef.current ? 'single' : null),
+      recommendedSize: (realCartRecommendationSizeRef.current || null),
+      alternateSize: null,
+      shopperSelectedSize: shopperChosenSize,
+    });
+
+    if (sizeDecision.action === 'choose') {
+      // Sem recomendação única (ou recomendação sem variante disponível): pede o tamanho ao cliente.
+      setPendingSizeChoice({ choices: sizeDecision.choices, suggested: sizeDecision.suggested });
+      setAddToCartFeedback('');
+      return;
+    }
+    setPendingSizeChoice(null);
 
     setIsAddingToCart(true);
     setAddToCartFeedback('');
 
-    const requestId = `cart_${sessionId}_${Date.now()}`;
+    const requestId = "cart_" + sessionId + "_" + Date.now();
     const sizeOptionName =
       Object.keys(selectedVariantOptions).find((optionName) => detectOptionKind(optionName) === 'size') || 'Tamanho';
-    const baseRecommendedSize = normalizeOptionValue(calculatedSize || recommendedSize);
-    const recommendedToken = normalizeSizeToken(baseRecommendedSize);
-    const catalogSizes = productCatalog.sizes || [];
-    const matchedCatalogSize = catalogSizes.find((sizeLabel) => normalizeSizeToken(sizeLabel) === recommendedToken)
-      || catalogSizes.find((sizeLabel) => normalizeSizeToken(sizeLabel).includes(recommendedToken) || recommendedToken.includes(normalizeSizeToken(sizeLabel)))
-      || '';
-    const recommendedCartSize = normalizeOptionValue(matchedCatalogSize || baseRecommendedSize);
+    const chosenSize = sizeDecision.size || '';
+    const recommendedCartSize = normalizeOptionValue(chosenSize);
     const selectedOptions = Object.entries(selectedVariantOptions).reduce<Record<string, string>>((acc, [key, value]) => {
       const normalizedKey = normalizeOptionValue(key);
       const normalizedValue = normalizeOptionValue(value);
@@ -4922,21 +4964,17 @@ const handleSubmit = async (
 
     if (recommendedCartSize) {
       selectedOptions[sizeOptionName] = recommendedCartSize;
+      const chosenNote = currentLanguage === 'es'
+        ? "Talla elegida: " + recommendedCartSize
+        : currentLanguage === 'en'
+          ? "Selected size: " + recommendedCartSize
+          : "Tamanho escolhido: " + recommendedCartSize;
+      setAddToCartFeedback(chosenNote);
     }
 
-    const algoForBundle =
-      String(
-        tryOnAlgorithmSizeRef.current || calculatedSize || recommendedSize || recommendedCartSize || 'M',
-      ).trim() || 'M';
-
-    const primaryVariantIdResolved = resolveWidgetCartVariantId({
-      catalog: productCatalog,
-      selectedVariantOptions,
-      selectedVariantId,
-      selectedProductImage,
-      selectedColorHex,
-      algorithmSize: algoForBundle,
-    });
+    // Variante do tamanho decidido. Sem id confiável, o script da loja resolve pelo tamanho enviado.
+    const primaryVariantIdResolved = sizeDecision.variantId
+      || (sizeDecision.source === 'no_size_option' ? (selectedVariantId || null) : null);
 
     const cartVariantBundle: Array<{ variant_id: number; quantity: number }> = [];
     const seenVariantNums = new Set<number>();
@@ -4948,7 +4986,9 @@ const handleSubmit = async (
     };
 
     pushVariantToBundle(primaryVariantIdResolved);
+    const currentProductId = String(product?.id || productId || '').trim();
     for (const row of Object.values(tryOnCartLinesByProductRef.current)) {
+      if (currentProductId && String((row as { productId?: string }).productId || '').trim() === currentProductId) continue;
       pushVariantToBundle(row.variantId);
     }
 
@@ -4967,8 +5007,11 @@ const handleSubmit = async (
         recommended_size_label: recommendedCartSize || null,
         variant_option_name: sizeOptionName,
         selected_options: selectedOptions,
-        // Se estamos mudando tamanho, não enviar selected_variant_id antigo para não forçar variante errada.
-        selected_variant_id: hasSizeOverride ? null : (selectedVariantId || null),
+        // Só envia a variante da página quando o produto não tem tamanhos.
+        selected_variant_id: sizeDecision.source === 'no_size_option' ? (selectedVariantId || null) : (sizeDecision.variantId || null),
+        /** Tamanho definido pela recomendação única ou escolhido pelo cliente no provador. */
+        size_confirmed: sizeDecision.source !== 'no_size_option',
+        size_source: sizeDecision.source,
       },
       quantity: 1,
       shop_domain: effectiveShopDomain,
@@ -4979,9 +5022,10 @@ const handleSubmit = async (
         language: currentLanguage,
         recommended_size_label: recommendedCartSize || null,
         variant_option_name: sizeOptionName,
-        selected_variant_id: hasSizeOverride ? null : (selectedVariantId || null),
+        selected_variant_id: sizeDecision.source === 'no_size_option' ? (selectedVariantId || null) : (sizeDecision.variantId || null),
         variant_catalog_count: productCatalog.variants.length,
         try_on_bundle_count: cartVariantBundle.length,
+        size_source: sizeDecision.source,
       }
     };
 
@@ -5688,9 +5732,49 @@ const handleSubmit = async (
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
             >
+              {pendingSizeChoice && (
+                <div className="mb-3 rounded-xl border border-black/10 bg-white p-3" role="group" aria-label={cartSizeChoiceCopy(currentLanguage).title}>
+                  <p className="text-sm font-semibold text-center text-gray-800">{cartSizeChoiceCopy(currentLanguage).title}</p>
+                  <p className="text-xs text-center text-gray-500 mt-1 mb-2">{cartSizeChoiceCopy(currentLanguage).hint}</p>
+                  {pendingSizeChoice.choices.length > 0 ? (
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {pendingSizeChoice.choices.map((choice) => {
+                        const suggested = pendingSizeChoice.suggested.includes(choice.label);
+                        return (
+                          <button
+                            key={choice.label}
+                            type="button"
+                            onClick={() =>
+                              pendingSizeChoice.suggestedHandle
+                                ? void handleSuggestedProductAddToCart(
+                                    pendingSizeChoice.suggestedHandle,
+                                    pendingSizeChoice.suggestedOptions,
+                                    choice.label,
+                                  )
+                                : handleAddToCart(choice.label)
+                            }
+                            className={"min-w-[44px] rounded-lg border px-3 py-2 text-sm font-semibold transition-colors " + (suggested ? 'border-black bg-black text-white' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-100')}
+                          >
+                            {choice.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-center text-gray-600">{cartSizeChoiceCopy(currentLanguage).unavailable}</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPendingSizeChoice(null)}
+                    className="mt-2 w-full text-xs text-gray-500 underline"
+                  >
+                    {cartSizeChoiceCopy(currentLanguage).cancel}
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
-                onClick={handleAddToCart}
+                onClick={() => handleAddToCart()}
                 disabled={isAddingToCart}
                 className="w-full mb-3 px-4 py-3 rounded-xl font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                 style={{
