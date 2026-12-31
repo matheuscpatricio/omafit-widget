@@ -1,28 +1,36 @@
-FROM nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/opt/fashn-vton/src
 
+# Python 3.11 from the deadsnakes PPA (Ubuntu 22.04 ships 3.10).
 RUN apt-get update && apt-get install -y \
-    python3 \
-    python3-pip \
-    python3-venv \
+    software-properties-common \
+    gnupg \
+    && add-apt-repository -y ppa:deadsnakes/ppa \
+    && apt-get update && apt-get install -y \
+    python3.11 \
+    python3.11-venv \
+    python3.11-dev \
     git \
     libgl1 \
     libglib2.0-0 \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && python3.11 -m ensurepip --upgrade \
+    && update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1 \
+    && python3 --version
 
 WORKDIR /app
 
 COPY requirements.txt /app/requirements.txt
-RUN pip3 install --no-cache-dir --index-url https://download.pytorch.org/whl/cu121 \
-    torch torchvision
-RUN pip3 install --no-cache-dir -r /app/requirements.txt
+RUN python3 -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cu124 \
+    torch==2.6.0 torchvision==0.21.0
+RUN python3 -m pip install --no-cache-dir -r /app/requirements.txt
 
 RUN git clone https://github.com/fashn-AI/fashn-vton-1.5.git /opt/fashn-vton && \
-    pip3 install --no-cache-dir /opt/fashn-vton
+    python3 -m pip install --no-cache-dir /opt/fashn-vton
 
 COPY app /app/app
 COPY .env.example /app/.env.example
