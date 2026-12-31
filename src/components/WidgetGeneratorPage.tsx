@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { Copy, CheckCircle, Download, Code, Eye, Settings, Upload, Camera, Sparkles, AlertCircle, X } from 'lucide-react';
 import type { Database } from '../lib/supabase';
+import { buildTryonStatusUrl } from '../utils/supabaseFunctions';
 
 type Product = Database['public']['Tables']['products']['Row'];
 
@@ -870,7 +871,7 @@ export function WidgetGeneratorPage() {
     const pollInterval = setInterval(async () => {
       try {
         const statusResponse = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/tryon-status/${predictionId}`,
+          buildTryonStatusUrl(predictionId, publicId),
           {
             headers: {
               'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
