@@ -19,6 +19,16 @@ export function getSupabaseFunctionUrl(name: string, pathSuffix?: string): strin
   return `${base}/functions/v1/${fn}${suffix}`;
 }
 
+/** Polling de tryon-status com o widget que iniciou a sessão. */
+export function buildTryonStatusUrl(predictionId: string, publicId?: string): string {
+  const url = new URL(getSupabaseFunctionUrl('tryon-status', predictionId));
+  const cleanPublicId = String(publicId || '').trim();
+  if (cleanPublicId && cleanPublicId !== 'wgt_pub_default') {
+    url.searchParams.set('public_id', cleanPublicId);
+  }
+  return url.toString();
+}
+
 export function getSupabaseFunctionHeaders(
   extra?: Record<string, string>
 ): Record<string, string> {

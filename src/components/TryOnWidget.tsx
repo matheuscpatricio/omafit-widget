@@ -66,6 +66,7 @@ import { readHttpJsonResponse } from '../utils/readHttpJsonResponse';
 import {
   getSupabaseAnonKey,
   getSupabaseFunctionHeaders,
+  buildTryonStatusUrl,
   getSupabaseFunctionUrl,
   getSupabaseProjectUrl,
 } from '../utils/supabaseFunctions';
@@ -3599,7 +3600,7 @@ const handleSubmit = async (
 
       try {
         const statusResponse = await fetch(
-          getSupabaseFunctionUrl('tryon-status', predictionId),
+          buildTryonStatusUrl(predictionId, publicIdRef.current || publicId),
           {
             headers: getSupabaseFunctionHeaders(),
           }
