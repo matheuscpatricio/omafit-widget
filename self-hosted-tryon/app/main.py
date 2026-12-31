@@ -9,6 +9,7 @@ from rq import Queue, Worker
 from rq.job import Job
 
 from .config import settings
+from .image_url_allowlist import is_allowed_tryon_image_url
 from .schemas import JobStatusResponse, SubmitJobRequest, SubmitJobResponse
 from .worker import run_tryon_job
 
@@ -74,6 +75,11 @@ def get_output(file_name: str) -> FileResponse:
 
 @app.post("/jobs", response_model=SubmitJobResponse, dependencies=[Depends(require_auth)])
 def submit_job(payload: SubmitJobRequest, queue: Queue = Depends(get_queue)) -> SubmitJobResponse:
+    if not is_allowed_tryon_image_url(str(payload.person_image_url)) or not is_allowed_tryon_image_url(
+        str(payload.garment_image_url)
+    ):
+        raise HTTPException(status_code=400, detail="Image URL is not allowed")
+
     try:
         active_workers = count_active_workers(queue)
     except Exception as exc:

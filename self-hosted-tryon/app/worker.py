@@ -15,6 +15,7 @@ from PIL import Image
 from rq import get_current_job
 
 from .config import settings
+from .image_url_allowlist import is_allowed_tryon_image_url
 from .storage import persist_output_image
 
 _PIPELINE = None
@@ -135,9 +136,13 @@ def _update_stage(stage: str, timings: Optional[dict] = None, **extra_meta) -> N
 
 
 def _download_image(url: str, target_path: Path) -> dict:
+    if not is_allowed_tryon_image_url(url):
+        raise ValueError("Image URL is not allowed")
     started = time.perf_counter()
     session = _get_session()
-    response = session.get(url, timeout=60)
+    response = session.get(url, timeout=60, allow_redirects=False)
+    if 300 <= response.status_code < 400:
+        raise ValueError("Image URL redirects are not allowed")
     response.raise_for_status()
     target_path.write_bytes(response.content)
     elapsed = round(time.perf_counter() - started, 3)
